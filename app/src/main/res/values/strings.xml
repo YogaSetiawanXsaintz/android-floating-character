@@ -7,11 +7,15 @@
     <string name="btn_grant_permission">Beri Izin &amp; Tampilkan</string>
     <string name="btn_show_pet">Tampilkan Hewan</string>
     <string name="btn_stop_pet">Hentikan Hewan</string>
+    <string name="btn_pick_character">Pilih Karakter Baru</string>
+    <string name="pick_saved">Karakter baru tersimpan! Karakter melayang otomatis memakainya.</string>
+    <string name="pick_failed">Gagal menyimpan gambar</string>
+    <string name="pick_not_image">File yang dipilih bukan gambar</string>
     <string name="permission_hint">Aktifkan opsi \"Tampilan di atas aplikasi lain\" agar hewan bisa melayang.</string>
-    <string name="pet_started">Kucing melayang aktif. Geser &amp; tap dia!</string>
+    <string name="pet_started">Karakter melayang aktif. Geser &amp; tap dia!</string>
     <string name="pet_stopped">Hewan peliharaan dihentikan</string>
     <string name="meow_text">Meow!</string>
     <string name="pet_desc">Hewan peliharaan melayang</string>
     <string name="close_desc">Tutup</string>
-    <string name="how_to_hint">Tips: geser kucing ke posisi favoritmu, lalu tap untuk memunculkan \"Meow!\". Tekan X kecil di pojok untuk menutup.</string>
+    <string name="how_to_hint">Tips: tombol \"Pilih Karakter Baru\" untuk memakai gambar/GIF dari galeri. Saat melayang: geser ke posisi favorit, tap untuk \"Meow!\", tekan X untuk menutup.</string>
 </resources>

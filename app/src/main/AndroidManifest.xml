@@ -6,6 +6,15 @@
     <!-- Izin untuk efek getar saat karakter di-tap -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Izin membaca galeri:
+         - Android 13+ (API 33+): READ_MEDIA_IMAGES (+ partial access di Android 14)
+         - Android 12 ke bawah (API <= 32): READ_EXTERNAL_STORAGE -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/pet"
@@ -13,7 +22,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.FloatingPet">
 
-        <!-- Activity utama: meminta izin overlay & menjalankan service -->
+        <!-- Activity utama: meminta izin overlay, memilih karakter dari galeri, menjalankan service -->
         <activity
             android:name=".MainActivity"
             android:exported="true">

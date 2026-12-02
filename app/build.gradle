@@ -33,4 +33,6 @@ android {
 dependencies {
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.appcompat:appcompat:1.7.0'
+    // Glide: memuat gambar & animasi GIF (stabil untuk Overlay/Service)
+    implementation 'com.github.bumptech.glide:glide:4.16.0'
 }

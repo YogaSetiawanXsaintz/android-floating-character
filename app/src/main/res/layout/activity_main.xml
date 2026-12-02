@@ -8,7 +8,9 @@
     android:paddingLeft="24dp"
     android:paddingRight="24dp">
 
+    <!-- Preview karakter aktif (PNG/GIF kustom dari galeri, atau default) -->
     <ImageView
+        android:id="@+id/img_preview"
         android:layout_width="110dp"
         android:layout_height="110dp"
         android:contentDescription="@string/pet_desc"
@@ -35,7 +37,7 @@
         android:id="@+id/status_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="20dp"
         android:background="@drawable/bg_meow_bubble"
         android:paddingLeft="14dp"
         android:paddingRight="14dp"
@@ -45,10 +47,19 @@
         android:textSize="14sp" />
 
     <Button
+        android:id="@+id/btn_pick"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:backgroundTint="@color/orange_dark"
+        android:text="@string/btn_pick_character"
+        android:textColor="#FFFFFF" />
+
+    <Button
         android:id="@+id/btn_start"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="8dp"
         android:backgroundTint="@color/orange_primary"
         android:text="@string/btn_show_pet"
         android:textColor="#FFFFFF" />

@@ -18,15 +18,20 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
+import com.bumptech.glide.Glide
+import com.bumptech.glide.signature.ObjectKey
+import java.io.File
 
 /**
- * Service yang menampilkan karakter hewan (kucing) melayang di atas aplikasi lain
+ * Service yang menampilkan karakter hewan melayang di atas aplikasi lain
  * menggunakan WindowManager + TYPE_APPLICATION_OVERLAY.
  *
  * Fitur:
- * - Bisa digeser ke mana saja (drag).
- * - Tap singkat -> getar + gelembung teks "Meow!" + animasi memantul.
+ * - Bisa digeser (drag); tap singkat = getar + gelembung "Meow!" + animasi memantul.
  * - Tombol "X" kecil di pojok untuk menutup service.
+ * - Animasi GIF didukung (dimuat dengan Glide).
+ * - Prioritas gambar: kustom dari galeri (path di SharedPreferences) ->
+ *   jika tidak ada, fallback ke default res/drawable (pet.png / pet.gif).
  */
 class FloatingPetService : Service() {
 
@@ -40,6 +45,10 @@ class FloatingPetService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Dipanggil saat pengguna memilih karakter baru di MainActivity sambil service berjalan
+        if (intent?.action == ACTION_RELOAD_IMAGE && ::petImage.isInitialized) {
+            loadPetImage()
+        }
         return START_STICKY
     }
 
@@ -79,11 +88,34 @@ class FloatingPetService : Service() {
         windowManager.addView(root, layoutParams)
         floatingView = root
 
-        // 4. Interaksi: tombol X menutup service, sentuhan pada kucing = drag / tap
+        // 4. Muat gambar karakter (GIF otomatis dianimasikan oleh Glide)
+        loadPetImage()
+
+        // 5. Interaksi: tombol X menutup service, sentuhan pada karakter = drag / tap
         closeButton.setOnClickListener {
             stopSelf() // mematikan karakter & service
         }
         setupDragAndTap()
+    }
+
+    /**
+     * Logika pemuatan gambar (BUKAN hardcode ke satu file):
+     * 1. Cek SharedPreferences -> jika ada gambar kustom pilihan pengguna dan file-nya
+     *    masih ada di internal storage, muat gambar itu (GIF/PNG/JPG/WebP).
+     * 2. Jika belum ada / file hilang -> gunakan default dari res/drawable (pet.png,
+     *    atau pet.gif jika nanti diganti; Glide otomatis menganimasikan GIF).
+     */
+    private fun loadPetImage() {
+        val customPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_CUSTOM_PET_PATH, null)
+        if (customPath != null && File(customPath).exists()) {
+            val file = File(customPath)
+            Glide.with(this).load(file)
+                .signature(ObjectKey(file.lastModified())) // cegah cache lama saat gambar diganti
+                .into(petImage)
+        } else {
+            Glide.with(this).load(R.drawable.pet).into(petImage)
+        }
     }
 
     /** Logika drag (geser) dan tap (klik) pada karakter. */
@@ -182,6 +214,7 @@ class FloatingPetService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
+        Glide.with(applicationContext).clear(petImage)
         // Wajib: hapus view dari window agar tidak terjadi leak
         floatingView?.let { windowManager.removeView(it) }
         floatingView = null
@@ -189,5 +222,12 @@ class FloatingPetService : Service() {
 
     companion object {
         private const val TOUCH_SLOP = 12 // piksel; di bawah ini dianggap tap, bukan drag
+
+        // Nama file SharedPreferences & key path gambar kustom (dipakai bersama MainActivity)
+        const val PREFS_NAME = "floating_pet_prefs"
+        const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
+
+        // Action untuk memuat ulang gambar saat service sedang berjalan
+        const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
     }
 }
