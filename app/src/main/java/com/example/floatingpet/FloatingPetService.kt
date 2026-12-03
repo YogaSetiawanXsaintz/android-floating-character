@@ -538,7 +538,7 @@ class FloatingPetService : Service() {
         // sehingga ID resource (angka besar, mis. 2131492913) dipakai sebagai index
         // -> error "Index ... out of range [0..0)". Dulu error ini membuat service
         // crash dan karakter hilang setiap kali tombol Kirim ditekan.
-        val systemPrompt = this@FloatingPetService.getString(R.string.chat_system_prompt)
+        val systemPrompt = buildSystemPrompt(this@FloatingPetService)
         val json = JSONObject().apply {
             put("model", resolveModel(this@FloatingPetService))
             put("messages", JSONArray().apply {
@@ -994,6 +994,8 @@ class FloatingPetService : Service() {
 
     /** Putar suara kustom dari internal storage; tidak ada -> tetap memakai getar bawaan. */
     private fun playCustomSound() {
+        // Bisa dimatikan di menu Efek & Interaksi -> Sentuhan
+        if (!getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(KEY_TOUCH_SOUND, true)) return
         val soundPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString(KEY_CUSTOM_SOUND_PATH, null)
         if (soundPath.isNullOrBlank() || !File(soundPath).exists()) return
@@ -1024,6 +1026,8 @@ class FloatingPetService : Service() {
 
     /** Getar pendek 60 ms (kompatibel untuk semua versi Android). */
     private fun vibrate() {
+        // Bisa dimatikan di menu Efek & Interaksi -> Sentuhan
+        if (!getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(KEY_VIBRATE, true)) return
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager
             manager.defaultVibrator
@@ -1100,6 +1104,37 @@ class FloatingPetService : Service() {
         const val KEY_TEXT_COLOR = "bubble_text_color"
         const val KEY_TAP_TEXTS = "tap_texts"
         const val KEY_SLEEP_TEXT = "sleep_text"
+        const val KEY_AI_NAME = "ai_name"
+        const val KEY_AI_CALL = "ai_call_user"
+        const val KEY_AI_TRAITS = "ai_traits"
+        const val KEY_VIBRATE = "vibrate_on_touch"
+        const val KEY_TOUCH_SOUND = "sound_on_touch"
+        const val KEY_VIBRATE_PROMPTED = "vibrate_prompted"
+
+        /** Sifat AI yang diisi pengguna; kosong -> sifat bawaan. */
+        fun aiTraits(context: android.content.Context): String =
+            context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_AI_TRAITS, null).orEmpty().trim()
+                .ifEmpty { context.getString(R.string.persona_traits_default) }
+
+        /**
+         * Persona Chat AI dari menu Kepribadian AI (nama, panggilan, sifat).
+         * Tidak lagi memaksa kata "Meong": gaya bicara mengikuti sifat yang diisi.
+         */
+        fun buildSystemPrompt(context: android.content.Context): String {
+            val p = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            val name = p.getString(KEY_AI_NAME, null).orEmpty().trim()
+            val call = p.getString(KEY_AI_CALL, null).orEmpty().trim()
+            return buildString {
+                append("Kamu adalah teman virtual di aplikasi Your Friends")
+                if (name.isNotEmpty()) append(" bernama ").append(name)
+                append(". ")
+                if (call.isNotEmpty()) append("Panggil pengguna dengan sebutan \"").append(call).append("\". ")
+                append("Sifat dan gaya bicaramu: ").append(aiTraits(context)).append(". ")
+                append("Jawab dalam bahasa Indonesia dengan singkat, maksimal 2-3 kalimat. ")
+                append("Jangan gunakan format markdown.")
+            }
+        }
 
         /** Daftar teks saat di-tap (dipisah koma di menu). Kosong -> "Meow!". */
         fun tapTexts(context: android.content.Context): List<String> {
