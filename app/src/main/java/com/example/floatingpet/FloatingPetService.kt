@@ -486,6 +486,12 @@ class FloatingPetService : Service() {
 
     /** Susun body JSON standar OpenAI: messages[system, user]. */
     private fun buildChatRequestBody(message: String): okhttp3.RequestBody {
+        // PENTING: ambil teks prompt DI LUAR blok JSONArray().apply { }.
+        // Di dalam blok itu, getString(...) terbaca sebagai JSONArray.getString(index),
+        // sehingga ID resource (angka besar, mis. 2131492913) dipakai sebagai index
+        // -> error "Index ... out of range [0..0)". Dulu error ini membuat service
+        // crash dan karakter hilang setiap kali tombol Kirim ditekan.
+        val systemPrompt = this@FloatingPetService.getString(R.string.chat_system_prompt)
         val json = JSONObject().apply {
             put("model", BuildConfig.MODEL)
             put("messages", JSONArray().apply {
@@ -493,7 +499,7 @@ class FloatingPetService : Service() {
                 put(
                     JSONObject()
                         .put("role", "system")
-                        .put("content", getString(R.string.chat_system_prompt))
+                        .put("content", systemPrompt)
                 )
                 put(
                     JSONObject()
