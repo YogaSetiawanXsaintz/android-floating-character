@@ -22,6 +22,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
@@ -92,6 +93,7 @@ class FloatingPetService : Service() {
     private var isSleeping = false
     private var isLongPressed = false
     private var isDraggingGesture = false
+    private var isTouching = false
 
     // OkHttp untuk Chat AI (endpoint & key diambil dari BuildConfig, bukan hardcode)
     private val okHttpClient = OkHttpClient.Builder()
@@ -159,8 +161,28 @@ class FloatingPetService : Service() {
         }
 
         // 3. Tampilkan karakter di atas layar
+        installCrashRecorder()
+
         windowManager.addView(root, layoutParams)
         floatingView = root
+
+        // Gelembung teks berada DI ATAS karakter di layout yang sama. Tanpa ini,
+        // setiap kali gelembung muncul (mis. "Sedang berpikir..." setelah Kirim)
+        // window membesar ke BAWAH dan karakter terdorong turun, bahkan bisa
+        // terdorong keluar layar bila posisinya di bawah. Di sini window
+        // digeser ke atas sebesar perubahan tinggi, jadi karakter tetap diam.
+        root.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val oldH = oldBottom - oldTop
+            val newH = bottom - top
+            if (oldH <= 0 || newH == oldH) return@addOnLayoutChangeListener
+            if (isTouching || moveAnimator?.isRunning == true) return@addOnLayoutChangeListener
+            v.post {
+                if (floatingView == null) return@post
+                val maxY = (resources.displayMetrics.heightPixels - newH).coerceAtLeast(0)
+                layoutParams.y = (layoutParams.y - (newH - oldH)).coerceIn(0, maxY)
+                windowManager.updateViewLayout(v, layoutParams)
+            }
+        }
 
         // 4. Muat gambar (kustom dari galeri, atau default) lalu terapkan ukuran slider
         loadPetImage()
@@ -313,15 +335,51 @@ class FloatingPetService : Service() {
         return target
     }
 
+    /** Tinggi gelembung teks (+ margin) yang sedang tampil di atas karakter. */
+    private fun bubbleOffset(): Int {
+        if (meowBubble.visibility != View.VISIBLE || meowBubble.height <= 0) return 0
+        val margin = (meowBubble.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+        return meowBubble.height + margin
+    }
+
+    /**
+     * Simpan error terakhir (stack trace) ke SharedPreferences sebelum aplikasi
+     * crash, supaya bisa dilihat di layar utama (MainActivity) dan disalin.
+     */
+    private fun installCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous is CrashRecorder) return
+        Thread.setDefaultUncaughtExceptionHandler(CrashRecorder(applicationContext, previous))
+    }
+
+    private class CrashRecorder(
+        private val context: android.content.Context,
+        private val previous: Thread.UncaughtExceptionHandler?
+    ) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(t: Thread, e: Throwable) {
+            try {
+                context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_LAST_CRASH, Log.getStackTraceString(e).take(4000))
+                    .commit() // commit (bukan apply) karena proses akan segera mati
+            } catch (ignored: Throwable) {
+                // jangan sampai pencatat error ikut crash
+            }
+            previous?.uncaughtException(t, e)
+        }
+    }
+
     /** Geser karakter secara halus ke posisi Y tertentu. */
     private fun animatePetTo(targetY: Int) {
         if (floatingView == null) return
         moveAnimator?.cancel()
-        moveAnimator = ValueAnimator.ofInt(layoutParams.y, targetY).apply {
+        moveAnimator = ValueAnimator.ofInt(layoutParams.y + bubbleOffset(), targetY).apply {
             duration = MOVE_DURATION_MS
             interpolator = DecelerateInterpolator()
             addUpdateListener { anim ->
-                layoutParams.y = anim.animatedValue as Int
+                // Posisi target dihitung tanpa gelembung; kurangi tinggi gelembung
+                // yang sedang tampil agar karakter tetap di posisi yang benar
+                layoutParams.y = ((anim.animatedValue as Int) - bubbleOffset()).coerceAtLeast(0)
                 floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
             }
             start()
@@ -360,8 +418,13 @@ class FloatingPetService : Service() {
         val message = chatEditText?.text?.toString()?.trim().orEmpty()
         if (message.isEmpty()) return
 
+        // Bersihkan key dari spasi/enter/karakter tak terlihat yang sering ikut
+        // saat copy-paste ke GitHub Secrets. Karakter seperti itu membuat OkHttp
+        // melempar IllegalArgumentException di header -> service crash -> karakter hilang.
+        val apiKey = BuildConfig.API_KEY.filter { it in '!'..'~' }
+
         // Jangan panggil API jika key belum diset lewat environment variable
-        if (BuildConfig.API_KEY.isBlank()) {
+        if (apiKey.isBlank()) {
             showBubble(getString(R.string.chat_no_api_key), ERROR_BUBBLE_MS)
             return
         }
@@ -377,33 +440,45 @@ class FloatingPetService : Service() {
         // Batalkan request lama yang masih berjalan agar balasan tidak saling menimpa
         okHttpClient.dispatcher.cancelAll()
 
-        val requestBody = buildChatRequestBody(message)
-        val request = Request.Builder()
-            .url(buildChatEndpointUrl())
-            .header("Authorization", "Bearer ${BuildConfig.API_KEY}")
-            .post(requestBody)
-            .build()
+        // Semua pembuatan request dibungkus try/catch: URL atau header yang tidak
+        // valid TIDAK boleh membuat service crash (yang membuat karakter hilang).
+        val request = try {
+            Request.Builder()
+                .url(buildChatEndpointUrl())
+                .header("Authorization", "Bearer $apiKey")
+                .post(buildChatRequestBody(message))
+                .build()
+        } catch (e: Exception) {
+            Log.e(TAG, "Request Chat AI tidak valid", e)
+            mainHandler.removeCallbacks(hideBubbleRunnable)
+            showBubble(getString(R.string.chat_bad_config, e.message ?: e.javaClass.simpleName), ERROR_BUBBLE_MS)
+            return
+        }
 
         okHttpClient.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
+                // Request lama yang sengaja dibatalkan jangan menampilkan pesan error
+                if (call.isCanceled()) return
                 Log.e(TAG, "Chat AI gagal", e)
                 mainHandler.post {
+                    if (floatingView == null) return@post // service sudah ditutup
                     showBubble(getString(R.string.chat_failed), ERROR_BUBBLE_MS)
                 }
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val reply = try {
-                    parseChatReply(response)
+                // Hasil: Pair(teks balasan, true) atau Pair(teks error, false)
+                val result: Pair<String, Boolean> = try {
+                    val reply = parseChatReply(response)
+                    if (reply.isNullOrBlank()) Pair(getString(R.string.chat_failed), false)
+                    else Pair(reply, true)
                 } catch (e: Exception) {
                     Log.e(TAG, "Gagal membaca balasan API", e)
-                    null
+                    Pair(getString(R.string.chat_api_error, e.message ?: e.javaClass.simpleName), false)
                 }
                 mainHandler.post {
-                    showBubble(
-                        reply ?: getString(R.string.chat_failed),
-                        REPLY_BUBBLE_MS
-                    )
+                    if (floatingView == null) return@post // service sudah ditutup
+                    showBubble(result.first, if (result.second) REPLY_BUBBLE_MS else ERROR_BUBBLE_MS)
                 }
             }
         })
@@ -452,7 +527,9 @@ class FloatingPetService : Service() {
             val raw = resp.body?.string() ?: return null
             if (!resp.isSuccessful) {
                 Log.e(TAG, "API error ${resp.code}: $raw")
-                return null
+                // Tampilkan kode error di gelembung agar penyebabnya terlihat
+                // (401 = API key salah, 429 = kuota/saldo habis, 404 = URL/model salah)
+                throw IOException("HTTP ${resp.code}")
             }
             return JSONObject(raw)
                 .getJSONArray("choices")
@@ -536,6 +613,7 @@ class FloatingPetService : Service() {
                     wakeUp()
                     resetSleepTimer()
                     isLongPressed = false
+                    isTouching = true
                     isDraggingGesture = false
                     meowBubble.animate().cancel()
                     mainHandler.removeCallbacks(hideBubbleRunnable)
@@ -581,6 +659,7 @@ class FloatingPetService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    isTouching = false
                     mainHandler.removeCallbacks(longPressRunnable)
                     when {
                         // Tap biasa: hanya jika bukan drag dan bukan tekan lama
@@ -592,6 +671,7 @@ class FloatingPetService : Service() {
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    isTouching = false
                     mainHandler.removeCallbacks(longPressRunnable)
                     true
                 }
@@ -777,6 +857,7 @@ class FloatingPetService : Service() {
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
         const val KEY_PET_SIZE = "pet_size"
+        const val KEY_LAST_CRASH = "last_crash"
         const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
         const val ACTION_UPDATE_SIZE = "com.example.floatingpet.ACTION_UPDATE_SIZE"
 
