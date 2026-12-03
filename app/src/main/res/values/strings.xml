@@ -28,4 +28,6 @@
     <string name="size_label_fmt">Ukuran Karakter: %1$d%%</string>
     <!-- Fitur Auto-Sleep -->
     <string name="zzz_text">Zzz...</string>
+    <string name="chat_status_no_key">Chat AI: nonaktif (API Key belum diset)</string>
+    <string name="chat_status_ready">Chat AI: AKTIF - tekan lama kucing untuk ngobrol</string>
 </resources>
