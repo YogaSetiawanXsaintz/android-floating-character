@@ -33,6 +33,12 @@
     <string name="send_desc">Kirim</string>
     <string name="thinking_text">Sedang berpikir...</string>
     <string name="chat_failed">Ups... jaringannya error. Meong!</string>
+    <string name="chat_bad_config">Pengaturan Chat AI salah: %1$s</string>
+    <string name="chat_api_error">Chat AI gagal (%1$s). Cek API key / saldo.</string>
+    <string name="crash_title">Ada error terakhir</string>
+    <string name="crash_copy">Salin</string>
+    <string name="crash_close">Tutup</string>
+    <string name="crash_copied">Error disalin</string>
     <string name="chat_no_api_key">API key belum diset (ZAI_API_KEY)</string>
     <string name="chat_status_ready">Chat AI: AKTIF - tekan lama kucing untuk ngobrol</string>
     <string name="chat_status_no_key">Chat AI: nonaktif (set env ZAI_API_KEY lalu rebuild)</string>
