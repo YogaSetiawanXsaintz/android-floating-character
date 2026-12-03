@@ -1,6 +1,5 @@
 package com.example.floatingpet
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Intent
@@ -20,7 +19,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.BounceInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import com.bumptech.glide.Glide
@@ -37,7 +35,6 @@ class FloatingPetService : Service() {
     private lateinit var meowBubble: TextView
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private var fallAnimator: ValueAnimator? = null
     private var mediaPlayer: MediaPlayer? = null
     private var isSleeping = false
 
@@ -116,15 +113,6 @@ class FloatingPetService : Service() {
             height = sizePx
         }
         petImage.requestLayout()
-
-        floatingView?.post {
-            val view = floatingView ?: return@post
-            val maxY = (resources.displayMetrics.heightPixels - view.height - 8).coerceAtLeast(0)
-            if (layoutParams.y > maxY) {
-                layoutParams.y = maxY
-                windowManager.updateViewLayout(view, layoutParams)
-            }
-        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -140,8 +128,6 @@ class FloatingPetService : Service() {
         petImage.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    // Hentikan gravitasi saat disentuh
-                    fallAnimator?.cancel()
                     wakeUp()
                     resetSleepTimer()
                     meowBubble.animate().cancel()
@@ -165,11 +151,9 @@ class FloatingPetService : Service() {
                     if (isDragging) {
                         resetSleepTimer()
                         
-                        // Perbaikan: Pastikan posisi bisa digeser bebas ke atas
                         var newX = initialX + deltaX
                         var newY = initialY + deltaY
                         
-                        // Batasan minimal (agar tidak keluar layar atas/kiri)
                         if (newY < 0) newY = 0
                         if (newX < 0) newX = 0
                         
@@ -185,39 +169,12 @@ class FloatingPetService : Service() {
                 MotionEvent.ACTION_UP -> {
                     if (!isDragging) {
                         view.performClick()
-                    } else {
-                        // Gravitasi berjalan HANYA setelah dilepas
-                        startFall()
                     }
+                    // GRAVITASI DIHAPUS: Karakter akan diam di tempat terakhir dia diletakkan
                     true
                 }
                 else -> false
             }
-        }
-    }
-
-    private fun startFall() {
-        val view = floatingView ?: return
-        val viewHeight = if (view.height > 0) view.height else petImage.height
-        if (viewHeight <= 0) return
-
-        val floorY = (resources.displayMetrics.heightPixels - viewHeight - 8).coerceAtLeast(0)
-        
-        // Perbaikan: Jika posisi Y sudah di bawah lantai, paksa naik dulu sebelum jatuh
-        if (layoutParams.y >= floorY) {
-            layoutParams.y = floorY - 10
-            floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
-        }
-
-        fallAnimator?.cancel()
-        fallAnimator = ValueAnimator.ofInt(layoutParams.y, floorY).apply {
-            duration = FALL_DURATION_MS
-            interpolator = BounceInterpolator()
-            addUpdateListener { anim ->
-                layoutParams.y = anim.animatedValue as Int
-                floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
-            }
-            start()
         }
     }
 
@@ -319,7 +276,6 @@ class FloatingPetService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
-        fallAnimator?.cancel()
         mediaPlayer?.release()
         mediaPlayer = null
         Glide.with(applicationContext).clear(petImage)
@@ -330,20 +286,16 @@ class FloatingPetService : Service() {
 
     companion object {
         private const val TOUCH_SLOP = 12
-        private const val FALL_DURATION_MS = 700L
-
         const val PREFS_NAME = "floating_pet_prefs"
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
         const val KEY_PET_SIZE = "pet_size"
         const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
         const val ACTION_UPDATE_SIZE = "com.example.floatingpet.ACTION_UPDATE_SIZE"
-
         const val MIN_PET_SIZE = 50
         const val MAX_PET_SIZE = 300
         const val DEFAULT_PET_SIZE = 150
         private const val BASE_SIZE_DP = 84f
-
         private const val SLEEP_TIMEOUT_MS = 5 * 60 * 1000L
         var isRunning = false
     }
