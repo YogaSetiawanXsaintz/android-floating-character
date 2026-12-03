@@ -507,8 +507,11 @@ class FloatingPetService : Service() {
                         .put("content", message)
                 )
             })
+            // Matikan mode "berpikir" (thinking). Kalau aktif, token habis untuk
+            // proses berpikir dan balasan bisa kosong. Didukung GLM-4.6 ke atas.
+            put("thinking", JSONObject().put("type", "disabled"))
             put("temperature", 0.8)
-            put("max_tokens", 200)
+            put("max_tokens", 300)
         }
         return json.toString()
             .toRequestBody("application/json; charset=utf-8".toMediaType())
@@ -535,7 +538,14 @@ class FloatingPetService : Service() {
                 Log.e(TAG, "API error ${resp.code}: $raw")
                 // Tampilkan kode error di gelembung agar penyebabnya terlihat
                 // (401 = API key salah, 429 = kuota/saldo habis, 404 = URL/model salah)
-                throw IOException("HTTP ${resp.code}")
+                // Z.ai mengirim detail error: {"error":{"code":"1211","message":"Unknown Model..."}}
+                val detail = try {
+                    val err = JSONObject(raw).getJSONObject("error")
+                    "${err.optString("code")}: ${err.optString("message")}"
+                } catch (e: Exception) {
+                    raw.take(120)
+                }
+                throw IOException("HTTP ${resp.code} - $detail")
             }
             return JSONObject(raw)
                 .getJSONArray("choices")
