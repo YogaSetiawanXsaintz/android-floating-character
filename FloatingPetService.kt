@@ -44,29 +44,6 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
-/**
- * Service yang menampilkan karakter hewan melayang di atas aplikasi lain
- * menggunakan WindowManager + TYPE_APPLICATION_OVERLAY.
- *
- * Fitur:
- * - Drag & tap (tap = getar + "Meow!" + suara kustom). Tekan LAMA (>500 ms,
- *   dideteksi via Handler.postDelayed) membuka kotak Chat AI, BUKAN "Meow".
- * - Chat AI: kotak input (EditText + tombol Kirim) tampil sebagai WINDOW
- *   OVERLAY TERPISAH dari karakter. Window pet tidak pernah berubah flag,
- *   sehingga drag/tap/gravitasi tetap berjalan normal saat chat terbuka.
- *   Window chat langsung dibuat focusable (agar EditText bisa menampilkan
- *   keyboard) dengan FLAG_NOT_TOUCH_MODAL (sentuhan di luar kotak tetap
- *   diteruskan ke aplikasi lain) + FLAG_WATCH_OUTSIDE_TOUCH (sentuhan di
- *   luar menutup kotak).
- * - Pesan dikirim dengan OkHttp ke endpoint OpenAI-compatible
- *   (BuildConfig.BASE_URL + BuildConfig.API_KEY dari env, TIDAK di-hardcode),
- *   balasan ditampilkan di gelembung teks di atas karakter.
- * - Gambar kustom dari galeri (prioritas) atau default res/drawable (pet.png / pet.gif),
- *   GIF dianimasikan dengan Glide.
- * - Ukuran karakter dari slider (key: pet_size), update langsung via ACTION_UPDATE_SIZE.
- * - Gravitasi: dilepas setelah digeser -> jatuh halus lalu memantul di dasar layar.
- * - Auto-sleep: 5 menit tanpa sentuhan -> tampil "Zzz..." + gambar meredup.
- */
 class FloatingPetService : Service() {
 
     private lateinit var windowManager: WindowManager
@@ -76,18 +53,18 @@ class FloatingPetService : Service() {
     private lateinit var meowBubble: TextView
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    // Kotak Chat AI: window overlay kedua (terpisah dari window karakter)
     private var chatWindowView: View? = null
     private var chatEditText: EditText? = null
 
-    // Animasi jatuh (gravitasi), pemutar suara & status gestur
     private var fallAnimator: ValueAnimator? = null
     private var mediaPlayer: MediaPlayer? = null
     private var isSleeping = false
-    private var isLongPressed = false
     private var isDraggingGesture = false
 
-    // OkHttp untuk Chat AI (endpoint & key diambil dari BuildConfig, bukan hardcode)
+    // Deteksi sentuhan ganda (Double Tap) untuk membuka Chat
+    private var lastTapTime: Long = 0
+    private val doubleTapTimeout: Long = 300
+
     private val okHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -98,9 +75,7 @@ class FloatingPetService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            // Dipanggil saat pengguna memilih gambar baru di MainActivity sambil service berjalan
             ACTION_RELOAD_IMAGE -> if (::petImage.isInitialized) loadPetImage()
-            // Dipanggil saat slider ukuran digeser di MainActivity sambil service berjalan
             ACTION_UPDATE_SIZE -> if (::petImage.isInitialized) applyPetSize()
         }
         return START_STICKY
@@ -111,15 +86,11 @@ class FloatingPetService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        // 1. Inflate layout overlay (pet + tombol X + gelembung teks).
-        //    Kotak Chat AI TIDAK berada di layout ini (window terpisah).
         val root = LayoutInflater.from(this).inflate(R.layout.floating_pet_layout, null)
         petImage = root.findViewById(R.id.pet_image)
         meowBubble = root.findViewById(R.id.meow_bubble)
         val closeButton = root.findViewById<ImageView>(R.id.btn_close)
 
-        // 2. Siapkan parameter window overlay
-        //    API 26+ memakai TYPE_APPLICATION_OVERLAY, di bawahnya TYPE_PHONE
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -135,38 +106,23 @@ class FloatingPetService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 80   // posisi awal (px dari kiri)
-            y = 240  // posisi awal (px dari atas)
+            x = 80
+            y = 240
         }
 
-        // 3. Tampilkan karakter di atas layar
         windowManager.addView(root, layoutParams)
         floatingView = root
 
-        // 4. Muat gambar (kustom dari galeri, atau default) lalu terapkan ukuran slider
         loadPetImage()
         applyPetSize()
 
-        // 5. Interaksi
         closeButton.setOnClickListener { stopSelf() }
         setupDragAndTap()
 
-        // 6. Mulai timer auto-sleep (5 menit tanpa sentuhan -> tidur)
         resetSleepTimer()
         isRunning = true
     }
 
-    // =====================================================================
-    // Fitur Chat AI: window overlay terpisah + request OkHttp + gelembung
-    // =====================================================================
-
-    /**
-     * Buka kotak input Chat AI (window overlay KEDUA) di dekat karakter.
-     * Kunci perbaikan: window ini dibuat langsung focusable sejak addView(),
-     * jadi kita tidak perlu mengubah flag window karakter di tengah gestur
-     * tekan lama (perubahan flag saat jari masih menekan membuat Android
-     * membatalkan gestur -> kotak tidak muncul / fallback ke tap "Meow").
-     */
     @SuppressLint("InflateParams", "ClickableViewAccessibility")
     private fun openChatInput() {
         if (chatWindowView != null) return
@@ -175,7 +131,6 @@ class FloatingPetService : Service() {
         val editText = chatView.findViewById<EditText>(R.id.chat_input)
         chatView.findViewById<View>(R.id.btn_send).setOnClickListener { sendChat() }
 
-        // Tombol "Kirim" juga bisa dari keyboard (actionSend)
         editText.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 sendChat()
@@ -184,7 +139,7 @@ class FloatingPetService : Service() {
                 false
             }
         }
-        // Tombol back menutup kotak Chat AI (window ini sedang memegang fokus)
+        
         editText.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_BACK) {
                 closeChatInput()
@@ -193,7 +148,7 @@ class FloatingPetService : Service() {
                 false
             }
         }
-        // Sentuhan di luar kotak (aplikasi lain / karakter) -> tutup kotak
+        
         chatView.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE) {
                 closeChatInput()
@@ -203,13 +158,8 @@ class FloatingPetService : Service() {
             }
         }
 
-        // Ukur dulu agar posisi kotak bisa dihitung sebelum dipasang
         chatView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
 
-        // Window chat HARUS focusable (TANPA FLAG_NOT_FOCUSABLE) agar EditText
-        // menerima keyboard. FLAG_NOT_TOUCH_MODAL meneruskan sentuhan di luar
-        // kotak ke window/aplikasi lain; FLAG_WATCH_OUTSIDE_TOUCH melaporkan
-        // sentuhan tersebut ke kita agar kotak bisa menutup otomatis.
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -235,7 +185,6 @@ class FloatingPetService : Service() {
         chatWindowView = chatView
         chatEditText = editText
 
-        // Fokuskan EditText lalu tampilkan keyboard
         editText.requestFocus()
         editText.post {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
@@ -245,7 +194,6 @@ class FloatingPetService : Service() {
         resetSleepTimer()
     }
 
-    /** Tutup kotak input & keyboard. Flag window karakter tidak pernah diubah. */
     private fun closeChatInput() {
         val view = chatWindowView ?: return
         chatWindowView = null
@@ -258,57 +206,43 @@ class FloatingPetService : Service() {
         try {
             windowManager.removeView(view)
         } catch (e: Exception) {
-            Log.w(TAG, "Kotak chat sudah tidak terpasang", e)
+            Log.w("FloatingPet", "Kotak chat sudah tidak terpasang", e)
         }
     }
 
-    /**
-     * Hitung posisi kotak chat: terpusat horizontal terhadap karakter dan
-     * utamanya di ATAS karakter; bila tidak muat digeser ke bawah karakter.
-     * Bila posisinya jatuh di zona keyboard (IME), kotak diangkat ke zona
-     * aman agar tidak tertutup keyboard saat pengguna mulai mengetik.
-     */
     private fun computeChatPosition(chatWidth: Int, chatHeight: Int): Point {
         val dm = resources.displayMetrics
         val margin = (8 * dm.density).roundToInt()
         val gap = (12 * dm.density).roundToInt()
-        val petW = if (petImage.width > 0) petImage.width else (BASE_SIZE_DP * dm.density).roundToInt()
-        val petH = if (petImage.height > 0) petImage.height else (BASE_SIZE_DP * dm.density).roundToInt()
+        val petW = if (petImage.width > 0) petImage.width else (84f * dm.density).roundToInt()
+        val petH = if (petImage.height > 0) petImage.height else (84f * dm.density).roundToInt()
 
-        // Horizontal: tengahkan terhadap karakter, jangan keluar dari layar
         val x = (layoutParams.x + petW / 2 - chatWidth / 2)
             .coerceIn(margin, (dm.widthPixels - chatWidth - margin).coerceAtLeast(margin))
 
-        // Vertikal: utamakan di atas karakter, fallback di bawah karakter
         var y = layoutParams.y - chatHeight - gap
         if (y < 0) y = layoutParams.y + petH + gap
-        // Jangan sampai tertutup keyboard: angkat ke atas zona aman IME
-        val imeSafeBottom = (dm.heightPixels * IME_SAFE_BOTTOM_RATIO).toInt()
+        val imeSafeBottom = (dm.heightPixels * 0.58f).toInt()
         if (y + chatHeight > imeSafeBottom) y = imeSafeBottom - chatHeight
         y = y.coerceIn(0, (dm.heightPixels - chatHeight - margin).coerceAtLeast(0))
         return Point(x, y)
     }
 
-    /** Ambil teks dari EditText lalu kirim ke API AI (format OpenAI-compatible). */
     private fun sendChat() {
         val message = chatEditText?.text?.toString()?.trim().orEmpty()
         if (message.isEmpty()) return
 
-        // Jangan panggil API jika key belum diset lewat environment variable
         if (BuildConfig.API_KEY.isBlank()) {
-            showBubble(getString(R.string.chat_no_api_key), ERROR_BUBBLE_MS)
+            showBubble(getString(R.string.chat_no_api_key), 4000L)
             return
         }
 
         closeChatInput()
         wakeUp()
         resetSleepTimer()
-        showBubble(getString(R.string.thinking_text), autoHideMs = 0) // loading state
-        // Pengaman: kalau respons tak kunjung tiba, gelembung "Sedang berpikir..."
-        // menghilang sendiri (tidak menempel selamanya).
-        mainHandler.postDelayed(hideBubbleRunnable, REPLY_SAFETY_HIDE_MS)
+        showBubble(getString(R.string.thinking_text), autoHideMs = 0)
+        mainHandler.postDelayed(hideBubbleRunnable, 75_000L)
 
-        // Batalkan request lama yang masih berjalan agar balasan tidak saling menimpa
         okHttpClient.dispatcher.cancelAll()
 
         val requestBody = buildChatRequestBody(message)
@@ -320,123 +254,60 @@ class FloatingPetService : Service() {
 
         okHttpClient.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                Log.e(TAG, "Chat AI gagal", e)
-                mainHandler.post {
-                    showBubble(getString(R.string.chat_failed), ERROR_BUBBLE_MS)
-                }
+                mainHandler.post { showBubble(getString(R.string.chat_failed), 4000L) }
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val reply = try {
-                    parseChatReply(response)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Gagal membaca balasan API", e)
-                    null
-                }
-                mainHandler.post {
-                    showBubble(
-                        reply ?: getString(R.string.chat_failed),
-                        REPLY_BUBBLE_MS
-                    )
-                }
+                val reply = try { parseChatReply(response) } catch (e: Exception) { null }
+                mainHandler.post { showBubble(reply ?: getString(R.string.chat_failed), 6000L) }
             }
         })
     }
 
-    /** Susun body JSON standar OpenAI: messages[system, user]. */
     private fun buildChatRequestBody(message: String): okhttp3.RequestBody {
         val json = JSONObject().apply {
             put("model", BuildConfig.MODEL)
             put("messages", JSONArray().apply {
-                // Persona AI: kucing lucu & imut (System Prompt)
-                put(
-                    JSONObject()
-                        .put("role", "system")
-                        .put("content", getString(R.string.chat_system_prompt))
-                )
-                put(
-                    JSONObject()
-                        .put("role", "user")
-                        .put("content", message)
-                )
+                put(JSONObject().put("role", "system").put("content", getString(R.string.chat_system_prompt)))
+                put(JSONObject().put("role", "user").put("content", message))
             })
             put("temperature", 0.8)
             put("max_tokens", 200)
         }
-        return json.toString()
-            .toRequestBody("application/json; charset=utf-8".toMediaType())
+        return json.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
     }
 
-    /**
-     * Susun URL endpoint: BASE_URL dari env (mis. https://api.z.ai/api/paas/v4/)
-     * otomatis diberi akhiran /chat/completions (tidak dobel bila sudah lengkap).
-     */
     private fun buildChatEndpointUrl(): String {
         val base = BuildConfig.BASE_URL.trimEnd('/')
-        return if (base.endsWith("/chat/completions")) {
-            base
-        } else {
-            "$base/chat/completions"
-        }
+        return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
     }
 
-    /** Ekstrak teks balasan dari respons JSON: choices[0].message.content. */
     private fun parseChatReply(response: Response): String? {
         response.use { resp ->
             val raw = resp.body?.string() ?: return null
             if (!resp.isSuccessful) {
-                Log.e(TAG, "API error ${resp.code}: $raw")
+                Log.e("FloatingPet", "API error ${resp.code}: $raw")
                 return null
             }
-            return JSONObject(raw)
-                .getJSONArray("choices")
-                .getJSONObject(0)
-                .getJSONObject("message")
-                .getString("content")
-                .trim()
+            return JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
         }
     }
 
-    // =====================================================================
-    // Gambar karakter: kustom dari galeri, fallback default, ukuran slider
-    // =====================================================================
-
-    /**
-     * Logika pemuatan gambar (BUKAN hardcode ke satu file):
-     * 1. Cek SharedPreferences -> jika ada gambar kustom pilihan pengguna dan file-nya
-     *    masih ada di internal storage, muat gambar itu (GIF/PNG/JPG/WebP).
-     * 2. Jika belum ada / file hilang -> gunakan default dari res/drawable (pet.png,
-     *    atau pet.gif jika nanti diganti; Glide otomatis menganimasikan GIF).
-     */
     private fun loadPetImage() {
-        val customPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getString(KEY_CUSTOM_PET_PATH, null)
+        val customPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_CUSTOM_PET_PATH, null)
         if (customPath != null && File(customPath).exists()) {
-            val file = File(customPath)
-            Glide.with(this).load(file)
-                .signature(ObjectKey(file.lastModified())) // cegah cache lama saat gambar diganti
-                .into(petImage)
+            Glide.with(this).load(File(customPath)).signature(ObjectKey(File(customPath).lastModified())).into(petImage)
         } else {
             Glide.with(this).load(R.drawable.pet).into(petImage)
         }
     }
 
-    /**
-     * Terapkan ukuran karakter dari slider (key: pet_size).
-     * Nilai slider = persen (50-300, default 150); 100% = 84dp (ukuran dasar layout).
-     */
     private fun applyPetSize() {
-        val pct = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getInt(KEY_PET_SIZE, DEFAULT_PET_SIZE)
-            .coerceIn(MIN_PET_SIZE, MAX_PET_SIZE)
+        val pct = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getInt(KEY_PET_SIZE, DEFAULT_PET_SIZE).coerceIn(MIN_PET_SIZE, MAX_PET_SIZE)
         val sizePx = (BASE_SIZE_DP * pct / 100f * resources.displayMetrics.density).roundToInt()
-        petImage.layoutParams = petImage.layoutParams.apply {
-            width = sizePx
-            height = sizePx
-        }
+        petImage.layoutParams = petImage.layoutParams.apply { width = sizePx; height = sizePx }
         petImage.requestLayout()
 
-        // Setelah layout baru terukur, pastikan karakter tidak melewati dasar layar
         floatingView?.post {
             val view = floatingView ?: return@post
             val maxY = (resources.displayMetrics.heightPixels - view.height - 8).coerceAtLeast(0)
@@ -447,11 +318,6 @@ class FloatingPetService : Service() {
         }
     }
 
-    // =====================================================================
-    // Sentuhan: drag, tap "Meow", tekan lama = Chat AI, gravitasi saat dilepas
-    // =====================================================================
-
-    /** Logika drag (geser), tap (klik), tekan lama (Chat AI), dan timer auto-sleep. */
     @SuppressLint("ClickableViewAccessibility")
     private fun setupDragAndTap() {
         var initialX = 0
@@ -459,70 +325,59 @@ class FloatingPetService : Service() {
         var touchDownRawX = 0f
         var touchDownRawY = 0f
 
-        // Tap singkat = efek "Meow" (+ suara kustom bila ada)
-        petImage.setOnClickListener { showMeow() }
-
         petImage.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    // Sentuhan apa pun = bangun + batalkan animasi jatuh yang sedang berjalan
                     fallAnimator?.cancel()
                     wakeUp()
                     resetSleepTimer()
-                    isLongPressed = false
                     isDraggingGesture = false
                     meowBubble.animate().cancel()
                     mainHandler.removeCallbacks(hideBubbleRunnable)
                     meowBubble.visibility = View.GONE
-
-                    // Kotak chat yang masih terbuka ditutup dulu (sentuhan di luar kotak)
                     closeChatInput()
 
                     initialX = layoutParams.x
                     initialY = layoutParams.y
                     touchDownRawX = event.rawX
                     touchDownRawY = event.rawY
-
-                    // Tekan lama > 500 ms dideteksi via Handler (bukan GestureDetector
-                    // agar mudah dibedakan dari drag pada gestur sentuhan yang sama)
-                    mainHandler.postDelayed(longPressRunnable, LONG_PRESS_TIMEOUT_MS)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    // Setelah tekan lama terdeteksi, gerakan jari diabaikan
-                    // (tidak berubah menjadi drag, kotak chat tetap terbuka)
-                    if (isLongPressed) return@setOnTouchListener true
                     val deltaX = (event.rawX - touchDownRawX).toInt()
                     val deltaY = (event.rawY - touchDownRawY).toInt()
-                    // Bedakan antara drag dan tap: kalau jari bergeser > TOUCH_SLOP berarti drag
-                    if (!isDraggingGesture && (Math.abs(deltaX) > TOUCH_SLOP || Math.abs(deltaY) > TOUCH_SLOP)) {
+                    
+                    if (!isDraggingGesture && (Math.abs(deltaX) > 12 || Math.abs(deltaY) > 12)) {
                         isDraggingGesture = true
-                        mainHandler.removeCallbacks(longPressRunnable) // drag membatalkan tekan lama
                     }
                     if (isDraggingGesture) {
-                        resetSleepTimer() // drag juga dihitung sebagai aktivitas
+                        resetSleepTimer()
                         layoutParams.x = initialX + deltaX
                         layoutParams.y = initialY + deltaY
-                        floatingView?.let {
-                            windowManager.updateViewLayout(it, layoutParams)
-                        }
+                        floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    mainHandler.removeCallbacks(longPressRunnable)
-                    when {
-                        // Tap biasa: hanya jika bukan drag dan bukan tekan lama
-                        !isDraggingGesture && !isLongPressed -> view.performClick()
-                        // Fitur gravitasi: dilepas di udara setelah digeser -> jatuh & memantul
-                        isDraggingGesture -> startFall()
-                        // Tekan lama: JANGAN tampilkan "Meow" (kotak Chat AI sudah terbuka)
-                        else -> Unit
+                    if (!isDraggingGesture) {
+                        // LOGIKA DOUBLE TAP UNTUK BUKA CHAT
+                        val currentTime = System.currentTimeMillis()
+                        if (currentTime - lastTapTime < doubleTapTimeout) {
+                            // Jika klik dua kali cepat -> Buka Chat
+                            vibrate()
+                            openChatInput()
+                            lastTapTime = 0
+                        } else {
+                            // Jika klik sekali -> Meow
+                            showMeow()
+                            lastTapTime = currentTime
+                        }
+                    } else {
+                        startFall()
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    mainHandler.removeCallbacks(longPressRunnable)
                     true
                 }
                 else -> false
@@ -530,33 +385,17 @@ class FloatingPetService : Service() {
         }
     }
 
-    /**
-     * Runnable tekan lama (>500 ms tanpa geser): tandai tekan lama lalu buka
-     * kotak Chat AI. "Meow" sengaja TIDAK dipanggil di jalur ini.
-     */
-    private val longPressRunnable = Runnable {
-        if (isDraggingGesture) return@Runnable
-        isLongPressed = true
-        vibrate() // umpan balik haptic: tekan lama terdeteksi
-        openChatInput()
-    }
-
-    /**
-     * Fitur Gravitasi: animasi jatuh halus ke dasar layar dengan BounceInterpolator
-     * (akselerasi saat jatuh + memantul sedikit saat menyentuh dasar).
-     * Dibatalkan otomatis jika karakter disentuh lagi.
-     */
     private fun startFall() {
         val view = floatingView ?: return
         val viewHeight = if (view.height > 0) view.height else petImage.height
         if (viewHeight <= 0) return
 
         val floorY = (resources.displayMetrics.heightPixels - viewHeight - 8).coerceAtLeast(0)
-        if (layoutParams.y >= floorY) return // sudah di dasar layar
+        if (layoutParams.y >= floorY) return
 
         fallAnimator?.cancel()
         fallAnimator = ValueAnimator.ofInt(layoutParams.y, floorY).apply {
-            duration = FALL_DURATION_MS
+            duration = 700L
             interpolator = BounceInterpolator()
             addUpdateListener { anim ->
                 layoutParams.y = anim.animatedValue as Int
@@ -566,27 +405,17 @@ class FloatingPetService : Service() {
         }
     }
 
-    /** Efek saat karakter di-tap: getar + suara kustom (bila ada) + gelembung "Meow!". */
     private fun showMeow() {
         wakeUp()
         resetSleepTimer()
-
-        // Suara: kustom (custom_sound_path) jika ada, kalau tidak hanya getar bawaan
         vibrate()
         playCustomSound()
-
-        showBubble(getString(R.string.meow_text), MEOW_BUBBLE_MS)
-
-        // Karakter sedikit memantul (zoom in-out)
+        showBubble(getString(R.string.meow_text), 1000L)
         petImage.animate().scaleX(1.2f).scaleY(1.2f).setDuration(120).withEndAction {
             petImage.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
         }.start()
     }
 
-    /**
-     * Tampilkan teks di gelembung di atas karakter (Meow / Zzz / "Sedang berpikir..." /
-     * balasan Chat AI). autoHideMs = 0 berarti tampil sampai digantikan pesan berikutnya.
-     */
     private fun showBubble(text: String, autoHideMs: Long) {
         wakeUp()
         meowBubble.animate().cancel()
@@ -608,13 +437,9 @@ class FloatingPetService : Service() {
             .start()
     }
 
-    // =====================================================================
-    // Fitur Auto-Sleep: 5 menit tanpa sentuhan -> "Zzz..." + gambar meredup
-    // =====================================================================
-
     private fun resetSleepTimer() {
         mainHandler.removeCallbacks(sleepRunnable)
-        mainHandler.postDelayed(sleepRunnable, SLEEP_TIMEOUT_MS)
+        mainHandler.postDelayed(sleepRunnable, 300_000L)
     }
 
     private val sleepRunnable = Runnable {
@@ -625,56 +450,40 @@ class FloatingPetService : Service() {
         meowBubble.alpha = 1f
         meowBubble.scaleX = 1f
         meowBubble.scaleY = 1f
-        // Gambar meredup sebagai tanda sedang tidur
         petImage.animate().alpha(0.55f).setDuration(400).start()
     }
 
-    /** Bangunkan karakter: gambar kembali normal & jelas (gelembung ditangani pemanggil). */
     private fun wakeUp() {
         if (!isSleeping) return
         isSleeping = false
         petImage.animate().alpha(1f).setDuration(200).start()
     }
 
-    // =====================================================================
-    // Suara kustom (.mp3/.wav) dengan MediaPlayer
-    // =====================================================================
-
-    /** Putar suara kustom dari internal storage; tidak ada -> tetap memakai getar bawaan. */
     private fun playCustomSound() {
-        val soundPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getString(KEY_CUSTOM_SOUND_PATH, null)
+        val soundPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_CUSTOM_SOUND_PATH, null)
         if (soundPath.isNullOrBlank() || !File(soundPath).exists()) return
 
         try {
             mediaPlayer?.release()
             mediaPlayer = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 setDataSource(soundPath)
                 setOnPreparedListener { it.start() }
                 setOnCompletionListener { mp ->
                     mp.release()
                     if (mediaPlayer === mp) mediaPlayer = null
                 }
-                prepareAsync() // tidak memblokir main thread
+                prepareAsync()
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Gagal memutar suara kustom", e)
             mediaPlayer?.release()
             mediaPlayer = null
         }
     }
 
-    /** Getar pendek 60 ms (kompatibel untuk semua versi Android). */
     private fun vibrate() {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            manager.defaultVibrator
+            (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
         } else {
             @Suppress("DEPRECATION")
             getSystemService(VIBRATOR_SERVICE) as Vibrator
@@ -693,58 +502,29 @@ class FloatingPetService : Service() {
         fallAnimator?.cancel()
         mediaPlayer?.release()
         mediaPlayer = null
-        // Batalkan request Chat AI yang masih berjalan
         okHttpClient.dispatcher.cancelAll()
-        // Hapus kotak chat (window kedua) jika masih terpasang
         chatWindowView?.let {
-            try {
-                windowManager.removeView(it)
-            } catch (e: Exception) {
-                Log.w(TAG, "Kotak chat sudah tidak terpasang", e)
-            }
+            try { windowManager.removeView(it) } catch (e: Exception) {}
         }
         chatWindowView = null
         chatEditText = null
         if (::petImage.isInitialized) Glide.with(applicationContext).clear(petImage)
-        // Wajib: hapus view dari window agar tidak terjadi leak
         floatingView?.let { windowManager.removeView(it) }
         floatingView = null
         isRunning = false
     }
 
     companion object {
-        private const val TAG = "FloatingPetService"
-        private const val TOUCH_SLOP = 12          // piksel; di bawah ini dianggap tap, bukan drag
-        private const val FALL_DURATION_MS = 700L  // durasi animasi jatuh (gravitasi)
-        private const val LONG_PRESS_TIMEOUT_MS = 500L // durasi tekan lama -> Chat AI
-
-        // Durasi tampil gelembung (ms)
-        private const val MEOW_BUBBLE_MS = 1000L
-        private const val REPLY_BUBBLE_MS = 6000L
-        private const val ERROR_BUBBLE_MS = 4000L
-        // Pengaman gelembung "Sedang berpikir..." (read timeout 60 dtk + margin)
-        private const val REPLY_SAFETY_HIDE_MS = 75_000L
-        // Kotak chat diangkat ke atas 58% tinggi layar agar tidak tertutup keyboard
-        private const val IME_SAFE_BOTTOM_RATIO = 0.58f
-
-        // Nama file SharedPreferences & key yang dipakai bersama MainActivity
         const val PREFS_NAME = "floating_pet_prefs"
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
         const val KEY_PET_SIZE = "pet_size"
         const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
         const val ACTION_UPDATE_SIZE = "com.example.floatingpet.ACTION_UPDATE_SIZE"
-
-        // Slider ukuran: 50 (kecil) - 300 (besar), default 150; 100% = 84dp
         const val MIN_PET_SIZE = 50
         const val MAX_PET_SIZE = 300
         const val DEFAULT_PET_SIZE = 150
         private const val BASE_SIZE_DP = 84f
-
-        // Auto-sleep: 5 menit tanpa sentuhan
-        private const val SLEEP_TIMEOUT_MS = 5 * 60 * 1000L
-
-        // Status service (dipakai MainActivity agar tidak mengirim intent ke service mati)
         var isRunning = false
     }
 }
