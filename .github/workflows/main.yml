@@ -29,3 +29,4 @@ jobs:
       with:
         name: FloatingPet-APK
         path: app/build/outputs/apk/debug/app-debug.apk
+        
