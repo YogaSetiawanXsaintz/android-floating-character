@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Izin agar tampilan bisa melayang di atas aplikasi lain (Floating Widget / Overlay) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Izin untuk efek getar saat karakter di-tap -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Izin internet untuk fitur Chat AI (request ke API OpenAI-compatible) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Izin membaca galeri:
+         - Android 13+ (API 33+): READ_MEDIA_IMAGES (+ partial access di Android 14)
+         - Android 12 ke bawah (API <= 32): READ_EXTERNAL_STORAGE -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/pet"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FloatingPet">
+
+        <!-- Activity utama: meminta izin overlay, memilih karakter/suara, slider ukuran -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Service yang menampilkan karakter hewan melayang + Chat AI -->
+        <service
+            android:name=".FloatingPetService"
+            android:exported="false" />
+    </application>
+</manifest>

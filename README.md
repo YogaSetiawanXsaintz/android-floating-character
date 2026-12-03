@@ -10,8 +10,25 @@ Aplikasi Android yang menampilkan hewan peliharaan (kucing) **melayang di atas a
 - Karakter bisa **digeser** ke mana saja (drag).
 - **Tap** karakter = getar + gelembung teks "Meow!" + animasi memantul.
 - Tombol **X** kecil di pojok karakter untuk menutup service.
-- Gambar placeholder: `app/src/main/res/drawable/pet.png` (tinggal ganti dengan gambar milikmu,
-  pertahankan nama file `pet.png`).
+- **Animasi GIF** didukung: dimuat dengan **Glide 4.16.0** (GIF otomatis bergerak di overlay).
+- **Ganti karakter dari galeri**: tombol "Pilih Karakter Baru" membuka Image Picker bawaan
+  Android; gambar/GIF yang dipilih disimpan ke internal storage dan path-nya ke
+  SharedPreferences. Service selalu cek SharedPreferences dulu, baru fallback ke default
+  `res/drawable/pet.png`.
+
+## Izin Galeri
+
+- Android 13+ (API 33+): `READ_MEDIA_IMAGES` (+ `READ_MEDIA_VISUAL_USER_SELECTED` untuk
+  akses parsial di Android 14), diminta **dinamis** lewat ActivityResult API.
+- Android 12 ke bawah: `READ_EXTERNAL_STORAGE` (dideklarasikan `maxSdkVersion="32"`).
+- Image Picker sistem (SAF) sendiri sebenarnya tidak butuh izin — izin di atas dipasang
+  sebagai jaring pengaman, dan aplikasi tetap lanjut membuka picker walau izin ditolak.
+
+## Catatan Ganti Aset Default
+
+- Ganti `app/src/main/res/drawable/pet.png` dengan gambar milikmu.
+- Jika ingin default berupa animasi `pet.gif`, **hapus dulu `pet.png`** — dua file di
+  `drawable` dengan nama resource sama tidak boleh ada bersamaan (error saat build).
 
 ## Struktur Proyek
 

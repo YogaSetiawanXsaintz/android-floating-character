@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Layout overlay yang melayang di atas aplikasi lain:
+     gelembung teks (Meow / Zzz / balasan Chat AI) di atas + karakter + tombol X
+     + kotak input Chat AI (muncul saat karakter di-tekan lama) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal">
+
+    <TextView
+        android:id="@+id/meow_bubble"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_meow_bubble"
+        android:gravity="center"
+        android:maxWidth="240dp"
+        android:paddingLeft="10dp"
+        android:paddingRight="10dp"
+        android:paddingTop="5dp"
+        android:paddingBottom="5dp"
+        android:text="@string/meow_text"
+        android:textColor="@color/brown_dark"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+
+        <!-- Gambar hewan (GIF kustom dari galeri, atau default pet.png/pet.gif) -->
+        <ImageView
+            android:id="@+id/pet_image"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:contentDescription="@string/pet_desc"
+            android:src="@drawable/pet" />
+
+        <!-- Tombol tutup "X" kecil di pojok kanan atas karakter -->
+        <ImageView
+            android:id="@+id/btn_close"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="end|top"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="2dp"
+            android:background="@drawable/bg_close_btn"
+            android:contentDescription="@string/close_desc"
+            android:padding="5dp"
+            android:src="@drawable/ic_close" />
+    </FrameLayout>
+
+    <!-- Kotak input Chat AI (Dark Mode, border Neon Blue + tombol kirim Neon Green) -->
+    <LinearLayout
+        android:id="@+id/chat_input_container"
+        android:layout_width="220dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_chat_input"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="6dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/chat_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/chat_hint"
+            android:imeOptions="actionSend"
+            android:inputType="text"
+            android:maxLines="3"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#8B949E"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/btn_send"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/bg_send_btn"
+            android:contentDescription="@string/send_desc"
+            android:padding="8dp"
+            android:src="@drawable/ic_send" />
+    </LinearLayout>
+</LinearLayout>
