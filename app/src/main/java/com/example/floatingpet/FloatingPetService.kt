@@ -1083,14 +1083,14 @@ class FloatingPetService : Service() {
         fun resolveBaseUrl(context: android.content.Context): String {
             val saved = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 .getString(KEY_BASE_URL, null).orEmpty().trim()
-            return if (saved.isNotBlank()) saved else BuildConfig.BASE_URL
+            return if (saved.isNotBlank()) saved else OPENROUTER_BASE_URL // bawaan: OpenRouter
         }
 
         /** Nama model: isian di aplikasi (prioritas), kalau kosong bawaan build. */
         fun resolveModel(context: android.content.Context): String {
             val saved = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 .getString(KEY_MODEL, null).orEmpty().trim()
-            return if (saved.isNotBlank()) saved else BuildConfig.MODEL
+            return if (saved.isNotBlank()) saved else OPENROUTER_MODEL // bawaan: openrouter/free
         }
 
         /**

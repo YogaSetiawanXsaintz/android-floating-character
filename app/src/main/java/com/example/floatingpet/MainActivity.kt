@@ -48,9 +48,6 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var chatStatus: TextView
-    private lateinit var etApiKey: EditText
-    private lateinit var etBaseUrl: EditText
-    private lateinit var etModel: EditText
     private lateinit var reminderList: LinearLayout
     private lateinit var tvReminderEmpty: TextView
     private lateinit var imgPreview: ImageView
@@ -90,9 +87,6 @@ class MainActivity : AppCompatActivity() {
 
         statusText = findViewById(R.id.status_text)
         chatStatus = findViewById(R.id.chat_status)
-        etApiKey = findViewById(R.id.et_api_key)
-        etBaseUrl = findViewById(R.id.et_base_url)
-        etModel = findViewById(R.id.et_model)
         reminderList = findViewById(R.id.reminder_list)
         tvReminderEmpty = findViewById(R.id.tv_reminder_empty)
 
@@ -130,15 +124,9 @@ class MainActivity : AppCompatActivity() {
 
         btnPick.setOnClickListener { onPickCharacterClicked() }
         btnSound.setOnClickListener { openSoundPicker() }
-        findViewById<Button>(R.id.btn_save_key).setOnClickListener { saveApiKey() }
-        etApiKey.setText(prefs.getString(FloatingPetService.KEY_API_KEY, "").orEmpty())
-        etBaseUrl.setText(FloatingPetService.resolveBaseUrl(this))
-        etModel.setText(FloatingPetService.resolveModel(this))
-        findViewById<Button>(R.id.btn_preset_zai).setOnClickListener {
-            applyPreset(FloatingPetService.ZAI_BASE_URL, FloatingPetService.ZAI_MODEL)
-        }
-        findViewById<Button>(R.id.btn_preset_openrouter).setOnClickListener {
-            applyPreset(FloatingPetService.OPENROUTER_BASE_URL, FloatingPetService.OPENROUTER_MODEL)
+        // Pengaturan Chat AI (OpenRouter) dipindah ke halaman sendiri yang dikunci PIN
+        findViewById<Button>(R.id.btn_ai_settings).setOnClickListener {
+            startActivity(Intent(this, AiSettingsActivity::class.java))
         }
 
         setupSizeSlider()
@@ -179,42 +167,6 @@ class MainActivity : AppCompatActivity() {
         btnStart.text = getString(
             if (granted) R.string.btn_show_pet else R.string.btn_grant_permission
         )
-        refreshChatStatus()
-    }
-
-    /**
-     * Simpan API key yang ditempel pengguna. Dikosongkan = kembali memakai key
-     * bawaan build (jika ada). Disimpan di SharedPreferences (hanya di HP ini).
-     */
-    private fun saveApiKey() {
-        val key = etApiKey.text.toString().filter { it in '!'..'~' }
-        val baseUrl = etBaseUrl.text.toString().trim()
-        val model = etModel.text.toString().trim()
-
-        if (baseUrl.isNotEmpty() && !baseUrl.startsWith("https://") && !baseUrl.startsWith("http://")) {
-            etBaseUrl.error = getString(R.string.base_url_invalid)
-            return
-        }
-        // Peringatan umum: key OpenRouter (sk-or-...) tapi alamat bukan OpenRouter
-        if (key.startsWith("sk-or-") && !baseUrl.contains("openrouter.ai")) {
-            etBaseUrl.error = getString(R.string.openrouter_key_mismatch)
-            return
-        }
-
-        prefs.edit()
-            .putString(FloatingPetService.KEY_API_KEY, key)
-            .putString(FloatingPetService.KEY_BASE_URL, baseUrl)
-            .putString(FloatingPetService.KEY_MODEL, model)
-            .apply()
-        etApiKey.setText(key)
-        etApiKey.clearFocus(); etBaseUrl.clearFocus(); etModel.clearFocus()
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        imm.hideSoftInputFromWindow(etApiKey.windowToken, 0)
-        Toast.makeText(
-            this,
-            getString(if (key.isEmpty()) R.string.api_key_cleared else R.string.api_key_saved),
-            Toast.LENGTH_SHORT
-        ).show()
         refreshChatStatus()
     }
 
@@ -340,14 +292,6 @@ class MainActivity : AppCompatActivity() {
         ReminderStore.save(this, list)
         renderReminders()
         Toast.makeText(this, getString(R.string.reminder_deleted), Toast.LENGTH_SHORT).show()
-    }
-
-    /** Isi kolom alamat & model dengan preset penyedia AI (belum disimpan). */
-    private fun applyPreset(baseUrl: String, model: String) {
-        etBaseUrl.setText(baseUrl)
-        etModel.setText(model)
-        etBaseUrl.error = null
-        Toast.makeText(this, getString(R.string.preset_filled), Toast.LENGTH_SHORT).show()
     }
 
     /** Status Chat AI: aktif bila ada API key (isian di aplikasi atau bawaan build). */
