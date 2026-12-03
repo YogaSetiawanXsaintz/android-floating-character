@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -33,7 +34,7 @@ import java.io.IOException
  * 4. Memilih suara kustom (.mp3/.wav) dari file picker (key: custom_sound_path).
  * 5. Slider "Ukuran Karakter" (50-300, default 150) -> SharedPreferences (key: pet_size),
  *    dan mengirim Intent ACTION_UPDATE_SIZE ke service agar ukuran langsung berubah.
- * 6. Menampilkan status Chat AI (aktif jika BuildConfig.API_KEY dari env terisi).
+ * 6. Kolom API key Chat AI (disimpan di HP) + status Chat AI.
  *
  * Tema: Dark Mode (#0D1117) dengan aksen neon (dibuat inline di activity_main.xml).
  */
@@ -41,6 +42,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var chatStatus: TextView
+    private lateinit var etApiKey: EditText
     private lateinit var imgPreview: ImageView
     private lateinit var btnPick: Button
     private lateinit var btnSound: Button
@@ -78,6 +80,7 @@ class MainActivity : AppCompatActivity() {
 
         statusText = findViewById(R.id.status_text)
         chatStatus = findViewById(R.id.chat_status)
+        etApiKey = findViewById(R.id.et_api_key)
         imgPreview = findViewById(R.id.img_preview)
         btnPick = findViewById(R.id.btn_pick)
         btnSound = findViewById(R.id.btn_sound)
@@ -101,6 +104,8 @@ class MainActivity : AppCompatActivity() {
 
         btnPick.setOnClickListener { onPickCharacterClicked() }
         btnSound.setOnClickListener { openSoundPicker() }
+        findViewById<Button>(R.id.btn_save_key).setOnClickListener { saveApiKey() }
+        etApiKey.setText(prefs.getString(FloatingPetService.KEY_API_KEY, "").orEmpty())
 
         setupSizeSlider()
         loadPreview()
@@ -143,9 +148,28 @@ class MainActivity : AppCompatActivity() {
         refreshChatStatus()
     }
 
-    /** Status Chat AI: aktif bila BuildConfig.API_KEY (dari env ZAI_API_KEY) terisi. */
+    /**
+     * Simpan API key yang ditempel pengguna. Dikosongkan = kembali memakai key
+     * bawaan build (jika ada). Disimpan di SharedPreferences (hanya di HP ini).
+     */
+    private fun saveApiKey() {
+        val key = etApiKey.text.toString().filter { it in '!'..'~' }
+        prefs.edit().putString(FloatingPetService.KEY_API_KEY, key).apply()
+        etApiKey.setText(key)
+        etApiKey.clearFocus()
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        imm.hideSoftInputFromWindow(etApiKey.windowToken, 0)
+        Toast.makeText(
+            this,
+            getString(if (key.isEmpty()) R.string.api_key_cleared else R.string.api_key_saved),
+            Toast.LENGTH_SHORT
+        ).show()
+        refreshChatStatus()
+    }
+
+    /** Status Chat AI: aktif bila ada API key (isian di aplikasi atau bawaan build). */
     private fun refreshChatStatus() {
-        val ready = BuildConfig.API_KEY.isNotBlank()
+        val ready = FloatingPetService.resolveApiKey(this).isNotBlank()
         chatStatus.text = getString(
             if (ready) R.string.chat_status_ready else R.string.chat_status_no_key
         )

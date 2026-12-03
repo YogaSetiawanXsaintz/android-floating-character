@@ -421,15 +421,18 @@ class FloatingPetService : Service() {
         // Bersihkan key dari spasi/enter/karakter tak terlihat yang sering ikut
         // saat copy-paste ke GitHub Secrets. Karakter seperti itu membuat OkHttp
         // melempar IllegalArgumentException di header -> service crash -> karakter hilang.
-        val apiKey = BuildConfig.API_KEY.filter { it in '!'..'~' }
+        val apiKey = resolveApiKey(this)
 
-        // Jangan panggil API jika key belum diset lewat environment variable
+        // Kotak pertanyaan SELALU ditutup begitu Kirim ditekan (dulu tetap
+        // terbuka bila API key kosong, karena return terjadi sebelum ditutup)
+        closeChatInput()
+
+        // Jangan panggil API jika API key belum diisi
         if (apiKey.isBlank()) {
             showBubble(getString(R.string.chat_no_api_key), ERROR_BUBBLE_MS)
             return
         }
 
-        closeChatInput()
         wakeUp()
         resetSleepTimer()
         showBubble(getString(R.string.thinking_text), autoHideMs = 0) // loading state
@@ -874,6 +877,19 @@ class FloatingPetService : Service() {
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
         const val KEY_PET_SIZE = "pet_size"
         const val KEY_LAST_CRASH = "last_crash"
+        const val KEY_API_KEY = "api_key"
+
+        /**
+         * API key yang dipakai: yang diisi pengguna di aplikasi (prioritas),
+         * kalau kosong pakai yang tertanam saat build (env ZAI_API_KEY).
+         * Spasi/enter/karakter tak terlihat dibuang supaya header HTTP valid.
+         */
+        fun resolveApiKey(context: android.content.Context): String {
+            val saved = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_API_KEY, null).orEmpty()
+            val raw = if (saved.isNotBlank()) saved else BuildConfig.API_KEY
+            return raw.filter { it in '!'..'~' }
+        }
         const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
         const val ACTION_UPDATE_SIZE = "com.example.floatingpet.ACTION_UPDATE_SIZE"
 
