@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Floating Karakter By Vnxy</string>
-    <string name="app_subtitle">Karakter anda melayang di layar HP</string>
+    <string name="app_name">Floating Pet</string>
+    <string name="app_subtitle">Hewan peliharaan melayang di layar HP</string>
     <string name="status_granted">Izin overlay: AKTIF</string>
     <string name="status_not_granted">Izin overlay: belum diberikan</string>
     <string name="btn_grant_permission">Beri Izin &amp; Tampilkan</string>
@@ -14,8 +14,18 @@
     <string name="permission_hint">Aktifkan opsi \"Tampilan di atas aplikasi lain\" agar hewan bisa melayang.</string>
     <string name="pet_started">Karakter melayang aktif. Geser &amp; tap dia!</string>
     <string name="pet_stopped">Hewan peliharaan dihentikan</string>
-    <string name="meow_text">Gimana Hari Ini? Proff!</string>
+    <string name="meow_text">Meow!</string>
     <string name="pet_desc">Hewan peliharaan melayang</string>
     <string name="close_desc">Tutup</string>
-    <string name="how_to_hint">Tips: tombol \"Pilih Karakter Baru\" untuk memakai gambar/GIF dari galeri. Saat melayang: geser ke posisi favorit, tap untuk \"Meow!\", tekan X untuk menutup.</string>
+    <string name="how_to_hint">Tips: tombol \"Pilih Karakter Baru\" untuk gambar/GIF dari galeri, \"Ganti Suara\" untuk suara tap. Saat melayang: geser lalu lepaskan untuk efek gravitasi, tap untuk \"Meow!\", diam 5 menit = tidur (Zzz), tekan X untuk menutup.</string>
+    <!-- Fitur Ganti Suara -->
+    <string name="btn_change_sound">Ganti Suara</string>
+    <string name="sound_saved">Suara kustom tersimpan! Tap karakter untuk mendengarnya.</string>
+    <string name="sound_failed">Gagal menyimpan suara</string>
+    <string name="sound_not_audio">File yang dipilih bukan audio (.mp3/.wav)</string>
+    <!-- Fitur Slider Ukuran -->
+    <string name="size_label">Ukuran Karakter</string>
+    <string name="size_label_fmt">Ukuran Karakter: %1$d%%</string>
+    <!-- Fitur Auto-Sleep -->
+    <string name="zzz_text">Zzz...</string>
 </resources>
