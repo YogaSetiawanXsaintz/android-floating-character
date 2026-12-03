@@ -55,6 +55,15 @@
     <string name="reminder_deleted">Pengingat dihapus</string>
     <string name="reminder_saved">Pengingat jam %1$s disimpan</string>
     <string name="reminder_empty_text">Teks pengingat tidak boleh kosong</string>
+    <string name="btn_ai_settings">Pengaturan Chat AI</string>
+    <string name="ai_settings_title">Pengaturan Chat AI</string>
+    <string name="ai_settings_lock_note">Terkunci lagi otomatis saat keluar halaman.</string>
+    <string name="pin_enter">Masukkan PIN</string>
+    <string name="pin_create">Buat PIN baru (4 angka)</string>
+    <string name="pin_confirm">Ulangi PIN</string>
+    <string name="pin_wrong">PIN salah, coba lagi</string>
+    <string name="pin_mismatch">PIN tidak sama, buat ulang</string>
+    <string name="pin_created">PIN dibuat. Jangan sampai lupa ya!</string>
     <string name="chat_hint">Tanya kucingmu...</string>
     <string name="send_desc">Kirim</string>
     <string name="thinking_text">Sedang berpikir...</string>
@@ -65,8 +74,8 @@
     <string name="crash_copy">Salin</string>
     <string name="crash_close">Tutup</string>
     <string name="crash_copied">Error disalin</string>
-    <string name="chat_no_api_key">API key belum diisi. Buka aplikasi lalu isi API key.</string>
+    <string name="chat_no_api_key">API key belum diisi. Buka aplikasi lalu Pengaturan Chat AI.</string>
     <string name="chat_status_ready">Chat AI: AKTIF - tekan lama kucing untuk ngobrol</string>
-    <string name="chat_status_no_key">Chat AI: nonaktif - isi API key di bawah</string>
+    <string name="chat_status_no_key">Chat AI: nonaktif - buka Pengaturan Chat AI</string>
     <string name="chat_system_prompt">Kamu adalah kucing peliharaan virtual yang lucu dan menggemaskan. Jawab dengan sangat singkat, maksimal 1-2 kalimat pendek. Gunakan bahasa Indonesia yang imut, emoji kucing, dan sesekali kata Meong. Jangan gunakan format markdown.</string>
 </resources>
