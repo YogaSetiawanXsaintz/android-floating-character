@@ -22,10 +22,6 @@ jobs:
       run: chmod +x gradlew
 
     - name: Build with Gradle
-      env:
-        ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-        ZAI_BASE_URL: ${{ secrets.ZAI_BASE_URL }}
-        ZAI_MODEL: ${{ secrets.ZAI_MODEL }}
       run: ./gradlew assembleDebug
 
     - name: Upload APK
