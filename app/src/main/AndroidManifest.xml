@@ -32,6 +32,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Halaman Pengaturan Chat AI (OpenRouter), dikunci PIN -->
+        <activity
+            android:name=".AiSettingsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Service yang menampilkan karakter hewan melayang -->
         <service
             android:name=".FloatingPetService"
