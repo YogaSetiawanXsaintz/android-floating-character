@@ -22,7 +22,11 @@ jobs:
       run: chmod +x gradlew
 
     - name: Build with Gradle
-      run: ./gradlew assembleDebug
+  env:
+    ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+    ZAI_BASE_URL: "https://api.z.ai/api/paas/v4"
+    ZAI_MODEL: "glm-4.6v-flash"
+  run: ./gradlew assembleDebug
 
     - name: Upload APK
       uses: actions/upload-artifact@v4
