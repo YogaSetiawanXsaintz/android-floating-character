@@ -212,15 +212,18 @@ class FloatingPetService : Service() {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!isDragging) {
-                        view.performClick() // dianggap tap
-                    } else {
-                        // Fitur gravitasi: dilepas di udara -> jatuh & memantul di dasar layar
-                        startFall()
-                    }
-                    true
-                }
+           MotionEvent.ACTION_UP -> {
+    if (!isDragging) {
+        view.performClick() // dianggap tap
+    } else {
+        // Reset dulu posisinya agar tidak nyangkut di bawah
+        if (layoutParams.y < 0) layoutParams.y = 0 
+        
+        // Fitur gravitasi: dilepas di udara -> jatuh & memantul di dasar layar
+        startFall()
+    }
+    true
+}
                 else -> false
             }
         }
