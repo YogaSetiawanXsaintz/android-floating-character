@@ -1,71 +1,192 @@
-# Floating Pet (Android Floating Widget / Overlay)
+<div align="center">
 
-Aplikasi Android yang menampilkan hewan peliharaan (kucing) **melayang di atas aplikasi lain**
-(WhatsApp, YouTube, game, dll) menggunakan `WindowManager` dengan `TYPE_APPLICATION_OVERLAY`.
+<img src="app/src/main/res/drawable/pet.png" width="120" alt="Floating Pet" />
 
-## Fitur
+# 🐱 Floating Pet
 
-- Izin overlay `SYSTEM_ALERT_WINDOW` diminta lewat `MainActivity` (mengarahkan ke pengaturan jika belum ada).
-- `FloatingPetService` menampilkan karakter melayang (tidak menutupi seluruh layar).
-- Karakter bisa **digeser** ke mana saja (drag).
-- **Tap** karakter = getar + gelembung teks "Meow!" + animasi memantul.
-- Tombol **X** kecil di pojok karakter untuk menutup service.
-- **Animasi GIF** didukung: dimuat dengan **Glide 4.16.0** (GIF otomatis bergerak di overlay).
-- **Ganti karakter dari galeri**: tombol "Pilih Karakter Baru" membuka Image Picker bawaan
-  Android; gambar/GIF yang dipilih disimpan ke internal storage dan path-nya ke
-  SharedPreferences. Service selalu cek SharedPreferences dulu, baru fallback ke default
-  `res/drawable/pet.png`.
+**Hewan peliharaan imut yang melayang di layar HP-mu — bisa diajak ngobrol, mengingatkanmu, dan jalan-jalan sendiri.**
 
-## Izin Galeri
+[![Build Android APK](https://github.com/YogaSetiawanXsaintz/android-floating-character/actions/workflows/main.yml/badge.svg)](https://github.com/YogaSetiawanXsaintz/android-floating-character/actions/workflows/main.yml)
+![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?logo=kotlin&logoColor=white)
+![Target SDK](https://img.shields.io/badge/targetSdk-34-00E5FF)
+![AI](https://img.shields.io/badge/Chat%20AI-Z.ai%20%7C%20OpenRouter-00E676)
 
-- Android 13+ (API 33+): `READ_MEDIA_IMAGES` (+ `READ_MEDIA_VISUAL_USER_SELECTED` untuk
-  akses parsial di Android 14), diminta **dinamis** lewat ActivityResult API.
-- Android 12 ke bawah: `READ_EXTERNAL_STORAGE` (dideklarasikan `maxSdkVersion="32"`).
-- Image Picker sistem (SAF) sendiri sebenarnya tidak butuh izin — izin di atas dipasang
-  sebagai jaring pengaman, dan aplikasi tetap lanjut membuka picker walau izin ditolak.
+[📥 Download APK](#-download--instal) · [✨ Fitur](#-fitur) · [🎮 Cara Pakai](#-cara-pakai) · [🤖 Chat AI](#-mengaktifkan-chat-ai)
 
-## Catatan Ganti Aset Default
+</div>
 
-- Ganti `app/src/main/res/drawable/pet.png` dengan gambar milikmu.
-- Jika ingin default berupa animasi `pet.gif`, **hapus dulu `pet.png`** — dua file di
-  `drawable` dengan nama resource sama tidak boleh ada bersamaan (error saat build).
+---
 
-## Struktur Proyek
+## 🌟 Apa ini?
+
+**Floating Pet** menampilkan karakter (kucing, GIF animasi, atau gambar apa pun pilihanmu) yang **melayang di atas semua aplikasi** — WhatsApp, YouTube, game, browser — tanpa menutupi layar. Karakternya bisa digeser, di-tap, diajak **ngobrol pakai AI**, memberi **pengingat** di jam tertentu, dan sesekali **berjalan atau melompat sendiri** biar terasa hidup.
+
+---
+
+## ✨ Fitur
+
+| | Fitur | Keterangan |
+|---|---|---|
+| 🪟 | **Melayang di atas aplikasi lain** | Memakai overlay `TYPE_APPLICATION_OVERLAY`, tidak menutupi layar |
+| 🖼️ | **Karakter kustom** | Pilih gambar atau **GIF animasi** dari galeri (didukung Glide) |
+| 🔊 | **Suara kustom** | Pilih suara `.mp3`/`.wav` sendiri untuk saat karakter di-tap |
+| 📏 | **Ukuran bisa diatur** | Slider 50% – 300% |
+| ✋ | **Geser bebas** | Drag ke mana saja, tidak bisa keluar layar |
+| 😺 | **Tap = "Meow!"** | Getar + gelembung teks + animasi memantul |
+| 💬 | **Chat AI** | Tekan lama karakter → ketik pertanyaan → kucing menjawab dengan persona imut |
+| 🚶 | **Bergerak sendiri** | Sesekali jalan pelan ke kiri-kanan atau lompat kecil (bisa dimatikan) |
+| ⏰ | **Pengingat dari kucing** | Atur jam & teks, mis. *"Meong! Waktunya minum air"* muncul di gelembung |
+| 😴 | **Auto-sleep** | 5 menit tidak disentuh → "Zzz…" dan meredup, bangun saat disentuh |
+| ⌨️ | **Ramah keyboard** | Karakter otomatis naik di atas keyboard saat mengetik chat |
+| 🛡️ | **Anti-crash + log error** | Jika terjadi error, detailnya tampil di aplikasi dan bisa disalin |
+
+---
+
+## 📥 Download & Instal
+
+1. Buka tab **[Actions](https://github.com/YogaSetiawanXsaintz/android-floating-character/actions)** → pilih run terbaru yang **hijau ✅**.
+2. Unduh **FloatingPet-APK** di bagian **Artifacts** (berupa `.zip`), lalu ekstrak → `app-debug.apk`.
+3. Pindahkan ke HP dan instal (izinkan *"Instal dari sumber tidak dikenal"*).
+
+> [!NOTE]
+> Setiap build GitHub memakai kunci tanda tangan baru. Jika update gagal terpasang, **uninstall versi lama dulu**, lalu instal yang baru.
+
+---
+
+## 🎮 Cara Pakai
+
+1. Buka aplikasi → tekan **Tampilkan Hewan** → aktifkan izin **"Tampilan di atas aplikasi lain"**.
+2. Karakter muncul melayang. Selamat bermain! 🎉
+
+| Gerakan | Hasil |
+|---|---|
+| 👆 **Tap** | "Meow!" + getar + suara kustom |
+| ✋ **Geser** | Memindahkan karakter |
+| ⏳ **Tekan lama** (± 0,4 detik) | Membuka kotak **Chat AI** |
+| ❌ **Tombol X** | Menutup karakter |
+
+### ⏰ Mengatur pengingat
+Di menu aplikasi, bagian **Pengingat dari Kucing**:
+- **+ Tambah Pengingat** → pilih jam → tulis teksnya → Simpan
+- **Ketuk** pengingat untuk mengubah teks/jam · **centang** untuk aktif/nonaktif · **Hapus** untuk menghapus
+
+> [!TIP]
+> Pengingat muncul selama karakter sedang tampil di layar.
+
+---
+
+## 🤖 Mengaktifkan Chat AI
+
+Isi di menu aplikasi (disimpan hanya di HP, tidak perlu build ulang):
+
+| Penyedia | Tombol preset | Alamat API | Model gratis |
+|---|---|---|---|
+| **OpenRouter** | `OpenRouter` | `https://openrouter.ai/api/v1/` | `openrouter/free` |
+| **Z.ai** | `Z.ai` | `https://api.z.ai/api/paas/v4/` | `glm-4.7-flash` |
+
+1. Tempel **API key** milikmu.
+2. Tekan tombol preset penyedia → **Simpan**.
+3. Status berubah menjadi **"Chat AI: AKTIF"** ✅ — tekan lama kucing untuk ngobrol!
+
+<details>
+<summary>❓ Arti pesan error di gelembung</summary>
+
+| Pesan | Artinya |
+|---|---|
+| `HTTP 401` | API key salah |
+| `HTTP 404` / `Unknown Model` | Nama model tidak tersedia — ganti model |
+| `HTTP 429` | Kuota/batas pemakaian habis, coba lagi nanti |
+| `UnknownHostException` | Tidak ada internet |
+| `SocketTimeoutException` | Internet lambat / server terlalu lama menjawab |
+| `balasan AI kosong` | Server menjawab tanpa isi — coba model lain |
+
+</details>
+
+---
+
+## 🛠️ Build Sendiri
+
+### Lewat GitHub Actions (otomatis)
+Setiap push ke branch `main` otomatis membangun APK lewat workflow [`main.yml`](.github/workflows/main.yml). Hasilnya ada di **Actions → Artifacts**.
+
+### Lewat Android Studio
+1. **File → Open** → pilih folder proyek, tunggu Gradle sync selesai.
+2. **Run 'app'** ke emulator/HP, atau **Build → Build APK(s)**.
+3. APK ada di `app/build/outputs/apk/debug/app-debug.apk`.
+
+| Komponen | Versi |
+|---|---|
+| Android Gradle Plugin | 8.5.2 |
+| Gradle | 8.7 |
+| Kotlin | 1.9.24 |
+| JDK | 17 |
+| minSdk / targetSdk | 24 (Android 7.0) / 34 |
+| Library | AppCompat, Glide 4.16.0, OkHttp |
+
+---
+
+## 📂 Struktur Proyek
 
 ```
-FloatingPet/
-├── settings.gradle                  # daftar modul
-├── build.gradle                     # plugin AGP + Kotlin
-├── gradle.properties
-├── gradlew / gradlew.bat / gradle/wrapper/
-└── app/
-    ├── build.gradle                 # konfigurasi modul (namespace, minSdk 24, targetSdk 34)
-    └── src/main/
-        ├── AndroidManifest.xml      # izin SYSTEM_ALERT_WINDOW + VIBRATE, deklarasi Activity & Service
-        ├── java/com/example/floatingpet/
-        │   ├── MainActivity.kt      # cek izin overlay + tombol mulai/hentikan
-        │   └── FloatingPetService.kt# overlay, drag, tap "Meow", tombol X
-        └── res/
-            ├── drawable/pet.png     # GAMBAR HEWAN (placeholder, silakan ganti)
-            ├── drawable/ic_close.xml, bg_close_btn.xml, bg_meow_bubble.xml
-            ├── layout/activity_main.xml, floating_pet_layout.xml
-            └── values/strings.xml, colors.xml, themes.xml
+android-floating-character/
+├── .github/workflows/main.yml        # build APK otomatis
+├── build.gradle · settings.gradle    # konfigurasi Gradle
+└── app/src/main/
+    ├── AndroidManifest.xml           # izin overlay, getar, internet, galeri
+    ├── java/com/example/floatingpet/
+    │   ├── MainActivity.kt           # menu: karakter, suara, ukuran, Chat AI, gerak, pengingat
+    │   ├── FloatingPetService.kt     # karakter melayang, gestur, Chat AI, gerak sendiri, pengingat
+    │   └── Reminder.kt               # data & penyimpanan pengingat
+    └── res/
+        ├── drawable/pet.png          # karakter default (silakan ganti)
+        ├── layout/                   # tampilan menu, karakter, kotak chat
+        └── values/                   # teks, warna, tema
 ```
 
-## Cara Build (Android Studio)
+---
 
-1. Ekstrak folder `FloatingPet`, lalu di Android Studio pilih **File > Open** dan buka folder `FloatingPet`.
-   Tunggu Gradle sync selesai (butuh internet saat pertama kali).
-2. Jalankan **Run 'app'** pada emulator atau perangkat Android. Saat pertama dibuka, tekan tombol
-   "Beri Izin & Tampilkan" lalu aktifkan opsi **"Tampilan di atas aplikasi lain"**.
-3. Untuk membuat APK: **Build > Build App Bundle(s) / APK(s) > Build APK(s)**.
-   Hasilnya ada di `app/build/outputs/apk/debug/app-debug.apk`.
+## 🧩 Troubleshooting
 
-## Catatan
+<details>
+<summary>Karakter tidak muncul</summary>
 
-- Versi: AGP 8.5.2, Gradle 8.7, Kotlin 1.9.24, compileSdk 34, minSdk 24 (Android 7.0+).
-  Gunakan Android Studio Hedgehog/Koala/Ladybug (bundled JDK 17 atau 21).
-- Di beberapa ROM (mis. MIUI), izin overlay punya halaman pengaturan sendiri
-  ("Tampilkan jendela popup"); aktifkan juga di sana jika karakter tidak muncul.
-- Karakter melayang tetap terlihat selama proses aplikasi hidup. Jika aplikasi di-swipe dari
-  recents dan sistem membunuh proses, buka lagi aplikasinya untuk menampilkan kucing.
+Pastikan izin **"Tampilan di atas aplikasi lain"** aktif. Di beberapa HP (MIUI, ColorOS) ada juga izin **"Tampilkan jendela pop-up"** yang perlu diaktifkan.
+</details>
+
+<details>
+<summary>Karakter hilang sendiri setelah beberapa lama</summary>
+
+Fitur penghemat baterai HP mungkin mematikan aplikasi. Atur **Baterai → Floating Pet → Tanpa batasan**, lalu buka aplikasi lagi.
+</details>
+
+<details>
+<summary>Kucing tidak bergerak sendiri</summary>
+
+Pastikan tombol **"Kucing bergerak sendiri"** menyala. Kucing juga diam saat sedang tidur (Zzz), saat disentuh, saat chat terbuka, atau saat gelembung tampil. Gerakan pertama muncul sekitar 8–18 detik setelah karakter tampil.
+</details>
+
+<details>
+<summary>Ingin mengganti karakter default</summary>
+
+Ganti `app/src/main/res/drawable/pet.png`. Untuk GIF (`pet.gif`), hapus dulu `pet.png` — dua file dengan nama resource sama tidak boleh ada bersamaan.
+</details>
+
+---
+
+## 🗺️ Rencana Berikutnya
+
+- [ ] Kunci tanda tangan APK tetap (update tanpa uninstall)
+- [ ] Notifikasi tetap agar karakter tidak dimatikan sistem
+- [ ] Kucing ingat obrolan sebelumnya
+- [ ] Halaman Premium + kode aktivasi
+
+---
+
+<div align="center">
+
+Dibuat dengan ❤️ oleh **[YogaSetiawanXsaintz](https://github.com/YogaSetiawanXsaintz)**
+
+*Meong!* 🐾
+
+</div>
