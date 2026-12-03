@@ -10,6 +10,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.security.MessageDigest
 
@@ -22,7 +23,8 @@ import java.security.MessageDigest
  * - Halaman langsung tertutup (terkunci lagi) begitu ditinggalkan.
  *
  * PIN disimpan sebagai hash SHA-256 (bukan angka aslinya).
- * Lupa PIN? Pengaturan HP -> Aplikasi -> Floating Pet -> Hapus data (semua setelan ikut terhapus).
+ * Lupa PIN? Ketuk "Lupa PIN?" -> PIN direset. Demi keamanan, API key, alamat & model
+ * ikut dihapus, lalu buat PIN baru dan isi ulang API key.
  */
 class AiSettingsActivity : AppCompatActivity() {
 
@@ -32,6 +34,7 @@ class AiSettingsActivity : AppCompatActivity() {
     private lateinit var settingsPanel: View
     private lateinit var tvPinTitle: TextView
     private lateinit var tvPinMessage: TextView
+    private lateinit var tvForgotPin: TextView
     private lateinit var pinDots: List<View>
     private lateinit var etApiKey: EditText
     private lateinit var etBaseUrl: EditText
@@ -56,6 +59,8 @@ class AiSettingsActivity : AppCompatActivity() {
         settingsPanel = findViewById(R.id.settings_panel)
         tvPinTitle = findViewById(R.id.tv_pin_title)
         tvPinMessage = findViewById(R.id.tv_pin_message)
+        tvForgotPin = findViewById(R.id.tv_forgot_pin)
+        tvForgotPin.setOnClickListener { confirmResetPin() }
         pinDots = listOf(
             findViewById(R.id.pin_dot_1), findViewById(R.id.pin_dot_2),
             findViewById(R.id.pin_dot_3), findViewById(R.id.pin_dot_4)
@@ -168,8 +173,33 @@ class AiSettingsActivity : AppCompatActivity() {
             }
         )
         tvPinMessage.text = message
+        // "Lupa PIN?" hanya muncul saat diminta memasukkan PIN yang sudah ada
+        tvForgotPin.visibility = if (pinMode == PinMode.ENTER) View.VISIBLE else View.GONE
         pinPanel.visibility = View.VISIBLE
         settingsPanel.visibility = View.GONE
+    }
+
+    /**
+     * Lupa PIN: reset PIN. Supaya orang lain tidak bisa memakai fitur ini untuk
+     * mengintip API key, API key + alamat + model ikut dihapus.
+     */
+    private fun confirmResetPin() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.pin_reset_title)
+            .setMessage(R.string.pin_reset_message)
+            .setPositiveButton(R.string.pin_reset_confirm) { _, _ ->
+                prefs.edit()
+                    .remove(KEY_PIN_HASH)
+                    .remove(FloatingPetService.KEY_API_KEY)
+                    .remove(FloatingPetService.KEY_BASE_URL)
+                    .remove(FloatingPetService.KEY_MODEL)
+                    .apply()
+                Toast.makeText(this, getString(R.string.pin_reset_done), Toast.LENGTH_LONG).show()
+                pinMode = PinMode.CREATE
+                showPinPanel()
+            }
+            .setNegativeButton(R.string.reminder_cancel, null)
+            .show()
     }
 
     private fun updateDots() {

@@ -7,6 +7,7 @@ import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Point
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -759,7 +760,7 @@ class FloatingPetService : Service() {
         vibrate()
         playCustomSound()
 
-        showBubble(getString(R.string.meow_text), MEOW_BUBBLE_MS)
+        showBubble(randomTapText(this), MEOW_BUBBLE_MS) // teks tap acak dari menu
 
         // Karakter sedikit memantul (zoom in-out)
         petImage.animate().scaleX(1.2f).scaleY(1.2f).setDuration(120).withEndAction {
@@ -774,6 +775,7 @@ class FloatingPetService : Service() {
     private fun showBubble(text: String, autoHideMs: Long) {
         stopWander() // gelembung muncul -> berhenti bergerak agar posisi tidak kacau
         wakeUp()
+        applyBubbleStyle(this, meowBubble) // warna gelembung & teks dari menu Efek & Interaksi
         meowBubble.animate().cancel()
         meowBubble.text = text
         meowBubble.visibility = View.VISIBLE
@@ -805,7 +807,8 @@ class FloatingPetService : Service() {
     private val sleepRunnable = Runnable {
         isSleeping = true
         meowBubble.animate().cancel()
-        meowBubble.text = getString(R.string.zzz_text)
+        meowBubble.text = sleepText(this)
+        applyBubbleStyle(this, meowBubble)
         meowBubble.visibility = View.VISIBLE
         meowBubble.alpha = 1f
         meowBubble.scaleX = 1f
@@ -1069,6 +1072,35 @@ class FloatingPetService : Service() {
         const val KEY_BASE_URL = "base_url"
         const val KEY_MODEL = "model"
         const val KEY_AUTO_MOVE = "auto_move"
+        const val KEY_BUBBLE_COLOR = "bubble_color"
+        const val KEY_TEXT_COLOR = "bubble_text_color"
+        const val KEY_TAP_TEXTS = "tap_texts"
+        const val KEY_SLEEP_TEXT = "sleep_text"
+
+        /** Daftar teks saat di-tap (dipisah koma di menu). Kosong -> "Meow!". */
+        fun tapTexts(context: android.content.Context): List<String> {
+            val raw = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_TAP_TEXTS, null)
+            val list = raw.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            return list.ifEmpty { listOf(context.getString(R.string.meow_text)) }
+        }
+
+        fun randomTapText(context: android.content.Context): String = tapTexts(context).random()
+
+        /** Teks saat tidur. Kosong -> "Zzz...". */
+        fun sleepText(context: android.content.Context): String =
+            context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_SLEEP_TEXT, null).orEmpty().trim()
+                .ifEmpty { context.getString(R.string.zzz_text) }
+
+        /** Terapkan warna gelembung & teks yang dipilih (jika belum dipilih, pakai bawaan). */
+        fun applyBubbleStyle(context: android.content.Context, bubble: TextView) {
+            val p = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            if (p.contains(KEY_BUBBLE_COLOR)) {
+                (bubble.background?.mutate() as? GradientDrawable)?.setColor(p.getInt(KEY_BUBBLE_COLOR, 0))
+            }
+            if (p.contains(KEY_TEXT_COLOR)) bubble.setTextColor(p.getInt(KEY_TEXT_COLOR, 0))
+        }
 
         // Preset penyedia AI (format OpenAI-compatible)
         const val ZAI_BASE_URL = "https://api.z.ai/api/paas/v4/"
