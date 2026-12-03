@@ -76,6 +76,21 @@
         android:textSize="14sp"
         android:textStyle="bold" />
 
+    <!-- Tombol ke halaman Efek & Interaksi (warna, teks, gerak, ukuran, pengingat) -->
+    <Button
+        android:id="@+id/btn_effects"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_chat_input"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/btn_effects"
+        android:textAllCaps="false"
+        android:textColor="#00E5FF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
     <Button
         android:id="@+id/btn_pick"
         android:layout_width="match_parent"
@@ -116,82 +131,7 @@
         android:text="@string/btn_stop_pet"
         android:textColor="#FFFFFF" />
 
-    <!-- Fitur 2: pengatur ukuran karakter (slider) -->
-    <TextView
-        android:id="@+id/tv_size_label"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="@string/size_label"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp" />
 
-    <SeekBar
-        android:id="@+id/sb_size"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:max="250"
-        android:progressBackgroundTint="#30363D"
-        android:progressTint="#00E5FF"
-        android:thumbTint="#00E5FF" />
-
-    <!-- Kucing bergerak sendiri (jalan kiri-kanan / lompat kecil) -->
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/sw_auto_move"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:checked="true"
-        android:text="@string/auto_move_label"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp" />
-
-    <!-- ===== Pengingat dari Kucing ===== -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:text="@string/reminder_title"
-        android:textColor="#00E5FF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="@string/reminder_note"
-        android:textColor="#8B949E"
-        android:textSize="12sp" />
-
-    <!-- Baris pengingat dibuat dari kode (MainActivity.renderReminders) -->
-    <LinearLayout
-        android:id="@+id/reminder_list"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="vertical" />
-
-    <TextView
-        android:id="@+id/tv_reminder_empty"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center"
-        android:text="@string/reminder_empty"
-        android:textColor="#8B949E"
-        android:textSize="13sp" />
-
-    <Button
-        android:id="@+id/btn_add_reminder"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#00E676"
-        android:text="@string/btn_add_reminder"
-        android:textColor="#0D1117"
-        android:textStyle="bold" />
 
     <TextView
         android:layout_width="match_parent"

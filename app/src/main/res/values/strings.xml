@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Floating Pet</string>
-    <string name="app_subtitle">Hewan peliharaan melayang di layar HP</string>
+    <string name="app_name">Your Friends</string>
+    <string name="app_subtitle">Asisten Teman Yang Siap Membantumu Mengudara</string>
     <string name="status_granted">Izin overlay: AKTIF</string>
     <string name="status_not_granted">Izin overlay: belum diberikan</string>
     <string name="btn_grant_permission">Beri Izin &amp; Tampilkan</string>
@@ -64,6 +64,28 @@
     <string name="pin_wrong">PIN salah, coba lagi</string>
     <string name="pin_mismatch">PIN tidak sama, buat ulang</string>
     <string name="pin_created">PIN dibuat. Jangan sampai lupa ya!</string>
+    <string name="btn_effects">✨ Efek &amp; Interaksi</string>
+    <string name="effects_title">Efek &amp; Interaksi</string>
+    <string name="effects_preview_hint">Ketuk karakter untuk mencoba</string>
+    <string name="tile_colors">Warna</string>
+    <string name="tile_colors_sub">Gelembung &amp; teks</string>
+    <string name="tile_texts">Teks interaktif</string>
+    <string name="tile_texts_sub">Tap &amp; tidur</string>
+    <string name="tile_motion">Gerak &amp; ukuran</string>
+    <string name="tile_motion_sub">Jalan, lompat, besar</string>
+    <string name="tile_reminders">Pengingat</string>
+    <string name="tile_reminders_sub_fmt">%1$d aktif</string>
+    <string name="bubble_color_label">Warna gelembung</string>
+    <string name="text_color_label">Warna teks</string>
+    <string name="tap_texts_label">Teks saat di-tap (pisahkan dengan koma, muncul acak)</string>
+    <string name="sleep_text_label">Teks saat tidur</string>
+    <string name="texts_saved">Teks interaktif disimpan</string>
+    <string name="close">Tutup</string>
+    <string name="pin_forgot">Lupa PIN?</string>
+    <string name="pin_reset_title">Reset PIN?</string>
+    <string name="pin_reset_message">Demi keamanan, API key, alamat, dan model juga akan dihapus. Setelah itu buat PIN baru dan isi ulang API key.</string>
+    <string name="pin_reset_confirm">Reset</string>
+    <string name="pin_reset_done">PIN direset. Silakan buat PIN baru.</string>
     <string name="chat_hint">Tanya kucingmu...</string>
     <string name="send_desc">Kirim</string>
     <string name="thinking_text">Sedang berpikir...</string>

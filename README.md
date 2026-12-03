@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="app/src/main/res/drawable/pet.png" width="120" alt="Floating Pet" />
+<img src="app/src/main/res/drawable/pet.png" width="120" alt="Your Friends" />
 
-# 🐱 Floating Pet
+# 🐱 Your Friends
 
-**Hewan peliharaan imut yang melayang di layar HP-mu — bisa diajak ngobrol, mengingatkanmu, dan jalan-jalan sendiri.**
+**Asisten Teman Yang Siap Membantumu Mengudara — bisa diajak ngobrol, mengingatkanmu, dan jalan-jalan sendiri.**
 
 [![Build Android APK](https://github.com/YogaSetiawanXsaintz/android-floating-character/actions/workflows/main.yml/badge.svg)](https://github.com/YogaSetiawanXsaintz/android-floating-character/actions/workflows/main.yml)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
@@ -20,7 +20,7 @@
 
 ## 🌟 Apa ini?
 
-**Floating Pet** menampilkan karakter (kucing, GIF animasi, atau gambar apa pun pilihanmu) yang **melayang di atas semua aplikasi** — WhatsApp, YouTube, game, browser — tanpa menutupi layar. Karakternya bisa digeser, di-tap, diajak **ngobrol pakai AI**, memberi **pengingat** di jam tertentu, dan sesekali **berjalan atau melompat sendiri** biar terasa hidup.
+**Your Friends** menampilkan karakter (kucing, GIF animasi, atau gambar apa pun pilihanmu) yang **melayang di atas semua aplikasi** — WhatsApp, YouTube, game, browser — tanpa menutupi layar. Karakternya bisa digeser, di-tap, diajak **ngobrol pakai AI**, memberi **pengingat** di jam tertentu, dan sesekali **berjalan atau melompat sendiri** biar terasa hidup.
 
 ---
 
@@ -157,7 +157,7 @@ Pastikan izin **"Tampilan di atas aplikasi lain"** aktif. Di beberapa HP (MIUI, 
 <details>
 <summary>Karakter hilang sendiri setelah beberapa lama</summary>
 
-Fitur penghemat baterai HP mungkin mematikan aplikasi. Atur **Baterai → Floating Pet → Tanpa batasan**, lalu buka aplikasi lagi.
+Fitur penghemat baterai HP mungkin mematikan aplikasi. Atur **Baterai → Your Friends → Tanpa batasan**, lalu buka aplikasi lagi.
 </details>
 
 <details>

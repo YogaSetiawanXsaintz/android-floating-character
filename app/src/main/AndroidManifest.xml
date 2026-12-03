@@ -39,6 +39,13 @@
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Halaman Efek & Interaksi (warna, teks, gerak, ukuran, pengingat) -->
+        <activity
+            android:name=".EffectsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Service yang menampilkan karakter hewan melayang -->
         <service
             android:name=".FloatingPetService"

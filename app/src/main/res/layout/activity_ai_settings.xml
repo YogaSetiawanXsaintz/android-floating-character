@@ -67,6 +67,17 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:orientation="vertical" />
+
+        <!-- Lupa PIN: reset PIN (API key ikut dihapus demi keamanan) -->
+        <TextView
+            android:id="@+id/tv_forgot_pin"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:padding="8dp"
+            android:text="@string/pin_forgot"
+            android:textColor="#00E5FF"
+            android:textSize="14sp" />
     </LinearLayout>
 
     <!-- ===== Panel Pengaturan (tampil setelah PIN benar) ===== -->
