@@ -37,4 +37,8 @@
             android:name=".FloatingPetService"
             android:exported="false" />
     </application>
+    
+     <!-- Izin untuk fitur Chat AI (koneksi ke internet) -->
+<uses-permission android:name="android.permission.INTERNET" />
+    
 </manifest>
