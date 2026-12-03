@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,28 +23,40 @@ import java.io.IOException
 
 /**
  * Activity utama yang bertugas:
- * 1. Mengecek apakah izin overlay (SYSTEM_ALERT_WINDOW) sudah diberikan, dan
- *    mengarahkan pengguna ke pengaturan izin bila belum diberikan.
+ * 1. Mengecek & meminta izin overlay (SYSTEM_ALERT_WINDOW) via pengaturan.
  * 2. Menjalankan / menghentikan FloatingPetService.
- * 3. Memilih gambar/GIF karakter baru dari galeri (Image Picker bawaan Android),
- *    menyimpannya ke internal storage, lalu menyimpan path-nya ke SharedPreferences.
+ * 3. Memilih gambar/GIF karakter baru dari galeri (internal storage + SharedPreferences).
+ * 4. Memilih suara kustom (.mp3/.wav) dari file picker (key: custom_sound_path).
+ * 5. Slider "Ukuran Karakter" (50-300, default 150) -> SharedPreferences (key: pet_size),
+ *    dan mengirim Intent ACTION_UPDATE_SIZE ke service agar ukuran langsung berubah.
+ *
+ * Tema: Dark Mode (#0D1117) dengan aksen neon (dibuat inline di activity_main.xml).
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var imgPreview: ImageView
     private lateinit var btnPick: Button
+    private lateinit var btnSound: Button
     private lateinit var btnStart: Button
     private lateinit var btnStop: Button
+    private lateinit var tvSizeLabel: TextView
+    private lateinit var sbSize: SeekBar
 
     private val prefs by lazy {
         getSharedPreferences(FloatingPetService.PREFS_NAME, MODE_PRIVATE)
     }
 
-    /** Image Picker bawaan Android (Galeri Foto) — filter hanya gambar (PNG/JPG/GIF/WebP). */
+    /** Picker gambar (PNG/JPG/GIF) dari galeri. */
     private val pickImageLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) savePickedImageToInternal(uri)
+        }
+
+    /** Picker audio khusus (.mp3 / .wav). */
+    private val pickSoundLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) savePickedSoundToInternal(uri)
         }
 
     /** Request izin galeri secara dinamis (Android 13+: READ_MEDIA_IMAGES). */
@@ -60,14 +73,16 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.status_text)
         imgPreview = findViewById(R.id.img_preview)
         btnPick = findViewById(R.id.btn_pick)
+        btnSound = findViewById(R.id.btn_sound)
         btnStart = findViewById(R.id.btn_start)
         btnStop = findViewById(R.id.btn_stop)
+        tvSizeLabel = findViewById(R.id.tv_size_label)
+        sbSize = findViewById(R.id.sb_size)
 
         btnStart.setOnClickListener {
             if (Settings.canDrawOverlays(this)) {
                 startFloatingPet()
             } else {
-                // Izin belum ada -> arahkan ke halaman pengaturan izin overlay
                 requestOverlayPermission()
             }
         }
@@ -78,13 +93,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnPick.setOnClickListener { onPickCharacterClicked() }
+        btnSound.setOnClickListener { openSoundPicker() }
 
+        setupSizeSlider()
         loadPreview()
     }
 
     override fun onResume() {
         super.onResume()
-        // Dipanggil ulang setelah user kembali dari halaman pengaturan izin / picker
         refreshUi()
         loadPreview()
     }
@@ -133,7 +149,6 @@ class MainActivity : AppCompatActivity() {
         if (denied.isEmpty()) {
             openImagePicker()
         } else {
-            // Izin diminta dinamis untuk Android 13+ (dan versi lama)
             permissionLauncher.launch(denied.toTypedArray())
         }
     }
@@ -159,7 +174,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         try {
-            // Hapus file kustom lama agar tidak menumpuk
             filesDir.listFiles()
                 ?.filter { it.name.startsWith(PET_CUSTOM_PREFIX) }
                 ?.forEach { it.delete() }
@@ -169,7 +183,6 @@ class MainActivity : AppCompatActivity() {
                 outFile.outputStream().use { output -> input.copyTo(output) }
             } ?: throw IOException("Tidak dapat membuka gambar dari picker")
 
-            // Simpan path ke SharedPreferences (dibaca oleh FloatingPetService)
             prefs.edit()
                 .putString(FloatingPetService.KEY_CUSTOM_PET_PATH, outFile.absolutePath)
                 .apply()
@@ -180,7 +193,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.pick_saved), Toast.LENGTH_LONG).show()
 
             // Jika karakter sedang melayang, perintahkan service memuat ulang gambar
-            if (Settings.canDrawOverlays(this)) {
+            if (FloatingPetService.isRunning) {
                 startService(
                     Intent(this, FloatingPetService::class.java)
                         .setAction(FloatingPetService.ACTION_RELOAD_IMAGE)
@@ -213,7 +226,85 @@ class MainActivity : AppCompatActivity() {
         null
     }
 
-    /** Arahkan pengguna ke halaman izin overlay khusus untuk aplikasi ini. */
+    // =====================================================================
+    // Fitur: Ganti Suara (.mp3 / .wav)
+    // =====================================================================
+
+    private fun openSoundPicker() {
+        // File picker bawaan Android; filter file audio
+        pickSoundLauncher.launch("audio/*")
+    }
+
+    /** Salin file suara ke internal storage, simpan path-nya ke SharedPreferences. */
+    private fun savePickedSoundToInternal(uri: Uri) {
+        val mime = contentResolver.getType(uri)
+        if (mime != null && !mime.startsWith("audio/")) {
+            Toast.makeText(this, getString(R.string.sound_not_audio), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val ext = if (mime != null && mime.contains("wav")) "wav" else "mp3"
+
+        try {
+            // Hapus file suara kustom lama agar tidak menumpuk
+            filesDir.listFiles()
+                ?.filter { it.name.startsWith(SOUND_CUSTOM_PREFIX) }
+                ?.forEach { it.delete() }
+
+            val outFile = File(filesDir, "$SOUND_CUSTOM_PREFIX.$ext")
+            contentResolver.openInputStream(uri)?.use { input ->
+                outFile.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IOException("Tidak dapat membuka file audio dari picker")
+
+            prefs.edit()
+                .putString(FloatingPetService.KEY_CUSTOM_SOUND_PATH, outFile.absolutePath)
+                .apply()
+
+            Toast.makeText(this, getString(R.string.sound_saved), Toast.LENGTH_LONG).show()
+            // Tidak perlu reload service: suara dibaca setiap kali karakter di-tap
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal menyimpan suara", e)
+            Toast.makeText(this, getString(R.string.sound_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // =====================================================================
+    // Fitur: Slider Ukuran Karakter (50-300, default 150)
+    // =====================================================================
+
+    private fun setupSizeSlider() {
+        val saved = prefs.getInt(FloatingPetService.KEY_PET_SIZE, FloatingPetService.DEFAULT_PET_SIZE)
+        sbSize.progress = (saved - MIN_SIZE).coerceIn(0, MAX_SIZE - MIN_SIZE)
+        updateSizeLabel(saved)
+
+        sbSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val pct = (progress + MIN_SIZE).coerceIn(MIN_SIZE, MAX_SIZE)
+                updateSizeLabel(pct)
+                // Simpan setiap perubahan ke SharedPreferences
+                prefs.edit().putInt(FloatingPetService.KEY_PET_SIZE, pct).apply()
+                // Langsung terapkan ke karakter yang sedang melayang
+                if (fromUser && FloatingPetService.isRunning) {
+                    startService(
+                        Intent(this@MainActivity, FloatingPetService::class.java)
+                            .setAction(FloatingPetService.ACTION_UPDATE_SIZE)
+                    )
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+    }
+
+    private fun updateSizeLabel(pct: Int) {
+        tvSizeLabel.text = getString(R.string.size_label_fmt, pct)
+    }
+
+    // =====================================================================
+    // Izin overlay & start service
+    // =====================================================================
+
     private fun requestOverlayPermission() {
         Toast.makeText(this, getString(R.string.permission_hint), Toast.LENGTH_LONG).show()
         val intent = Intent(
@@ -226,12 +317,14 @@ class MainActivity : AppCompatActivity() {
     private fun startFloatingPet() {
         startService(Intent(this, FloatingPetService::class.java))
         Toast.makeText(this, getString(R.string.pet_started), Toast.LENGTH_SHORT).show()
-        // Minimize aplikasi agar karakter terlihat melayang di atas aplikasi lain
         moveTaskToBack(true)
     }
 
     companion object {
         private const val TAG = "MainActivity"
         private const val PET_CUSTOM_PREFIX = "pet_custom"
+        private const val SOUND_CUSTOM_PREFIX = "sound_custom"
+        private const val MIN_SIZE = 50   // ukuran minimum (50%)
+        private const val MAX_SIZE = 300  // ukuran maksimum (300%)
     }
 }
