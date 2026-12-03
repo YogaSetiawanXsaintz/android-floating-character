@@ -32,6 +32,8 @@ import java.io.File
  *   2. Teks       : teks saat di-tap (acak, dipisah koma) & teks saat tidur
  *   3. Gerak      : ukuran karakter & bergerak sendiri
  *   4. Pengingat  : daftar pengingat dari kucing
+ *   5. Kepribadian: nama teman, panggilan untuk pengguna & sifat AI
+ *   6. Sentuhan   : getar & suara saat karakter disentuh
  * Di bagian atas ada contoh karakter + gelembung yang langsung berubah.
  */
 class EffectsActivity : AppCompatActivity() {
@@ -69,7 +71,8 @@ class EffectsActivity : AppCompatActivity() {
         sheetTitle = findViewById(R.id.sheet_title)
         panels = listOf(
             findViewById(R.id.panel_colors), findViewById(R.id.panel_texts),
-            findViewById(R.id.panel_motion), findViewById(R.id.panel_reminders)
+            findViewById(R.id.panel_motion), findViewById(R.id.panel_reminders),
+            findViewById(R.id.panel_persona), findViewById(R.id.panel_touch)
         )
         rowBubbleColors = findViewById(R.id.row_bubble_colors)
         rowTextColors = findViewById(R.id.row_text_colors)
@@ -82,8 +85,14 @@ class EffectsActivity : AppCompatActivity() {
         tvReminderEmpty = findViewById(R.id.tv_reminder_empty)
 
         // Ubin -> buka panel
-        val titles = listOf(R.string.tile_colors, R.string.tile_texts, R.string.tile_motion, R.string.tile_reminders)
-        listOf(R.id.tile_colors, R.id.tile_texts, R.id.tile_motion, R.id.tile_reminders)
+        val titles = listOf(
+            R.string.tile_colors, R.string.tile_texts, R.string.tile_motion,
+            R.string.tile_reminders, R.string.tile_persona, R.string.tile_touch
+        )
+        listOf(
+            R.id.tile_colors, R.id.tile_texts, R.id.tile_motion,
+            R.id.tile_reminders, R.id.tile_persona, R.id.tile_touch
+        )
             .forEachIndexed { index, id ->
                 findViewById<View>(id).setOnClickListener { openSheet(index, getString(titles[index])) }
             }
@@ -103,6 +112,8 @@ class EffectsActivity : AppCompatActivity() {
         setupColors()
         setupTexts()
         setupMotion()
+        setupPersona()
+        setupTouch()
         findViewById<Button>(R.id.btn_add_reminder).setOnClickListener { pickReminderTime(null) }
         renderReminders()
     }
@@ -394,6 +405,49 @@ class EffectsActivity : AppCompatActivity() {
         Toast.makeText(this, getString(R.string.reminder_deleted), Toast.LENGTH_SHORT).show()
     }
 
+
+    // =====================================================================
+    // 5. Kepribadian AI (nama, panggilan, sifat) -> dipakai sebagai persona Chat AI
+    // =====================================================================
+
+    private fun setupPersona() {
+        val etName = findViewById<EditText>(R.id.et_ai_name)
+        val etCall = findViewById<EditText>(R.id.et_ai_call)
+        val etTraits = findViewById<EditText>(R.id.et_ai_traits)
+        etName.setText(prefs.getString(FloatingPetService.KEY_AI_NAME, "").orEmpty())
+        etCall.setText(prefs.getString(FloatingPetService.KEY_AI_CALL, "").orEmpty())
+        etTraits.setText(FloatingPetService.aiTraits(this))
+
+        findViewById<Button>(R.id.btn_save_persona).setOnClickListener {
+            prefs.edit()
+                .putString(FloatingPetService.KEY_AI_NAME, etName.text.toString().trim())
+                .putString(FloatingPetService.KEY_AI_CALL, etCall.text.toString().trim())
+                .putString(FloatingPetService.KEY_AI_TRAITS, etTraits.text.toString().trim())
+                .apply()
+            etTraits.setText(FloatingPetService.aiTraits(this))
+            hideKeyboard()
+            Toast.makeText(this, getString(R.string.persona_saved), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // =====================================================================
+    // 6. Sentuhan: getar & suara saat karakter disentuh
+    // =====================================================================
+
+    private fun setupTouch() {
+        findViewById<SwitchCompat>(R.id.sw_vibrate).apply {
+            isChecked = prefs.getBoolean(FloatingPetService.KEY_VIBRATE, true)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(FloatingPetService.KEY_VIBRATE, checked).apply()
+            }
+        }
+        findViewById<SwitchCompat>(R.id.sw_touch_sound).apply {
+            isChecked = prefs.getBoolean(FloatingPetService.KEY_TOUCH_SOUND, true)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(FloatingPetService.KEY_TOUCH_SOUND, checked).apply()
+            }
+        }
+    }
 
     companion object {
         // Pilihan warna gelembung & teks

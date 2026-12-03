@@ -121,6 +121,25 @@ class MainActivity : AppCompatActivity() {
         refreshUi()
         loadPreview()
         showLastCrashIfAny()
+        askVibrationOnce()
+    }
+
+    /**
+     * Sekali saja: tawarkan untuk mematikan getar saat karakter disentuh.
+     * Bisa diubah lagi kapan saja di Efek & Interaksi -> Sentuhan.
+     */
+    private fun askVibrationOnce() {
+        if (prefs.getBoolean(FloatingPetService.KEY_VIBRATE_PROMPTED, false)) return
+        prefs.edit().putBoolean(FloatingPetService.KEY_VIBRATE_PROMPTED, true).apply()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.vibrate_prompt_title)
+            .setMessage(R.string.vibrate_prompt_message)
+            .setPositiveButton(R.string.vibrate_prompt_off) { _, _ ->
+                prefs.edit().putBoolean(FloatingPetService.KEY_VIBRATE, false).apply()
+                Toast.makeText(this, getString(R.string.vibrate_turned_off), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.vibrate_prompt_later, null)
+            .show()
     }
 
     /**
