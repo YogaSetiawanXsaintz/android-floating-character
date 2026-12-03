@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="orange_primary">#F5A25D</color>
-    <color name="orange_dark">#C96A2A</color>
-    <color name="brown_dark">#3E2723</color>
-    <color name="brown_medium">#8D6E63</color>
-    <color name="brown_light">#A1887F</color>
+    <!-- Warna Latar Belakang Utama (Dark) -->
+    <color name="orange_primary">#0D1117</color> <!-- Background Gelap Utama -->
+    
+    <!-- Warna Aksen Tombol 1 (Neon Blue) -->
+    <color name="orange_dark">#00E5FF</color> <!-- Neon Cyan -->
+    
+    <!-- Warna Aksen Tombol 2 (Neon Green) -->
+    <color name="brown_dark">#39FF14</color> <!-- Neon Green -->
+    
+    <!-- Warna Tombol 3 (Merah Gelap / Hentikan) -->
+    <color name="brown_medium">#FF1744</color> <!-- Merah menyala -->
+    
+    <!-- Warna Teks atau Aksen Tambahan -->
+    <color name="brown_light">#00B4D8</color> <!-- Biru Agak Gelap -->
 </resources>
