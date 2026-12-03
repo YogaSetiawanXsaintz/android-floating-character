@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tema Dark Mode: background #0D1117, teks putih, aksen neon -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -16,7 +17,6 @@
         android:contentDescription="@string/pet_desc"
         android:src="@drawable/pet" />
 
-    <!-- Judul Utama (Putih) -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -26,31 +26,22 @@
         android:textSize="28sp"
         android:textStyle="bold" />
 
-    <!-- Sub-judul (Abu-abu terang agar elegan) -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:text="@string/app_subtitle"
-        android:textColor="#A0AAB2"
+        android:textColor="#8B949E"
         android:textSize="14sp" />
 
-    <!-- Teks Status Izin (Pakai warna Neon Green) -->
     <TextView
         android:id="@+id/status_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
-        android:background="@drawable/bg_meow_bubble"
-        android:paddingLeft="14dp"
-        android:paddingRight="14dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
-        android:textColor="#39FF14"
-        android:textStyle="bold"
+        android:textColor="#FFFFFF"
         android:textSize="14sp" />
 
-    <!-- Tombol 1: Pilih Karakter (Neon Blue) -->
     <Button
         android:id="@+id/btn_pick"
         android:layout_width="match_parent"
@@ -61,33 +52,60 @@
         android:textColor="#0D1117"
         android:textStyle="bold" />
 
-    <!-- Tombol 2: Tampilkan Karakter (Neon Green) -->
+    <!-- Fitur 1: tombol ganti suara meow (di bawah tombol pilih karakter) -->
+    <Button
+        android:id="@+id/btn_sound"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="#00E676"
+        android:text="@string/btn_change_sound"
+        android:textColor="#0D1117"
+        android:textStyle="bold" />
+
     <Button
         android:id="@+id/btn_start"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:backgroundTint="#39FF14"
+        android:backgroundTint="#7C4DFF"
         android:text="@string/btn_show_pet"
         android:textColor="#0D1117"
         android:textStyle="bold" />
 
-    <!-- Tombol 3: Hentikan Karakter (Merah Gelap/Menyala) -->
     <Button
         android:id="@+id/btn_stop"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:backgroundTint="#FF1744"
+        android:backgroundTint="#37474F"
         android:text="@string/btn_stop_pet"
-        android:textColor="#FFFFFF"
-        android:textStyle="bold" />
+        android:textColor="#FFFFFF" />
 
-    <!-- Teks Tips di Bawah (Abu-abu) -->
+    <!-- Fitur 2: pengatur ukuran karakter (slider) -->
+    <TextView
+        android:id="@+id/tv_size_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="@string/size_label"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp" />
+
+    <SeekBar
+        android:id="@+id/sb_size"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:max="250"
+        android:progressBackgroundTint="#30363D"
+        android:progressTint="#00E5FF"
+        android:thumbTint="#00E5FF" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="16dp"
         android:gravity="center"
         android:text="@string/how_to_hint"
         android:textColor="#8B949E"
