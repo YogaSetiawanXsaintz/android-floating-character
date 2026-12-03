@@ -15,7 +15,7 @@
     android:paddingRight="6dp"
     android:paddingTop="6dp"
     android:paddingBottom="6dp">
-
+     
     <EditText
         android:id="@+id/chat_input"
         android:layout_width="0dp"
