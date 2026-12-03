@@ -28,22 +28,6 @@ import com.bumptech.glide.signature.ObjectKey
 import java.io.File
 import kotlin.math.roundToInt
 
-/**
- * Service yang menampilkan karakter hewan melayang di atas aplikasi lain
- * menggunakan WindowManager + TYPE_APPLICATION_OVERLAY.
- *
- * Fitur:
- * - Drag & tap (tap = getar + "Meow!" + animasi memantul), tombol "X" untuk menutup.
- * - Gambar kustom dari galeri (prioritas) atau default res/drawable (pet.png / pet.gif),
- *   GIF dianimasikan dengan Glide.
- * - Suara kustom (.mp3/.wav, key: custom_sound_path) diputar dengan MediaPlayer saat
- *   di-tap; jika tidak ada, memakai getar bawaan.
- * - Ukuran karakter dari slider (key: pet_size, 50-300%), update langsung via
- *   ACTION_UPDATE_SIZE.
- * - Gravitasi: dilepas setelah digeser -> jatuh halus lalu memantul di dasar layar.
- * - Auto-sleep: 5 menit tanpa sentuhan -> tampil "Zzz..." + gambar meredup;
- *   sentuhan apa pun membangunkan kembali.
- */
 class FloatingPetService : Service() {
 
     private lateinit var windowManager: WindowManager
@@ -53,7 +37,6 @@ class FloatingPetService : Service() {
     private lateinit var meowBubble: TextView
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    // Animasi jatuh (gravitasi) & pemutar suara
     private var fallAnimator: ValueAnimator? = null
     private var mediaPlayer: MediaPlayer? = null
     private var isSleeping = false
@@ -62,9 +45,7 @@ class FloatingPetService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            // Dipanggil saat pengguna memilih gambar baru di MainActivity sambil service berjalan
             ACTION_RELOAD_IMAGE -> if (::petImage.isInitialized) loadPetImage()
-            // Dipanggil saat slider ukuran digeser di MainActivity sambil service berjalan
             ACTION_UPDATE_SIZE -> if (::petImage.isInitialized) applyPetSize()
         }
         return START_STICKY
@@ -75,14 +56,11 @@ class FloatingPetService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        // 1. Inflate layout overlay (pet + tombol X + gelembung teks)
         val root = LayoutInflater.from(this).inflate(R.layout.floating_pet_layout, null)
         petImage = root.findViewById(R.id.pet_image)
         meowBubble = root.findViewById(R.id.meow_bubble)
         val closeButton = root.findViewById<ImageView>(R.id.btn_close)
 
-        // 2. Siapkan parameter window overlay
-        //    API 26+ memakai TYPE_APPLICATION_OVERLAY, di bawahnya TYPE_PHONE
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -98,51 +76,36 @@ class FloatingPetService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 80   // posisi awal (px dari kiri)
-            y = 240  // posisi awal (px dari atas)
+            x = 80
+            y = 240
         }
 
-        // 3. Tampilkan karakter di atas layar
         windowManager.addView(root, layoutParams)
         floatingView = root
 
-        // 4. Muat gambar (kustom dari galeri, atau default) lalu terapkan ukuran slider
         loadPetImage()
         applyPetSize()
 
-        // 5. Interaksi: tombol X menutup service, sentuhan pada karakter = drag / tap
         closeButton.setOnClickListener { stopSelf() }
         setupDragAndTap()
 
-        // 6. Mulai timer auto-sleep (5 menit tanpa sentuhan -> tidur)
         resetSleepTimer()
         isRunning = true
     }
 
-    /**
-     * Logika pemuatan gambar (BUKAN hardcode ke satu file):
-     * 1. Cek SharedPreferences -> jika ada gambar kustom pilihan pengguna dan file-nya
-     *    masih ada di internal storage, muat gambar itu (GIF/PNG/JPG/WebP).
-     * 2. Jika belum ada / file hilang -> gunakan default dari res/drawable (pet.png,
-     *    atau pet.gif jika nanti diganti; Glide otomatis menganimasikan GIF).
-     */
     private fun loadPetImage() {
         val customPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString(KEY_CUSTOM_PET_PATH, null)
         if (customPath != null && File(customPath).exists()) {
             val file = File(customPath)
             Glide.with(this).load(file)
-                .signature(ObjectKey(file.lastModified())) // cegah cache lama saat gambar diganti
+                .signature(ObjectKey(file.lastModified()))
                 .into(petImage)
         } else {
             Glide.with(this).load(R.drawable.pet).into(petImage)
         }
     }
 
-    /**
-     * Terapkan ukuran karakter dari slider (key: pet_size).
-     * Nilai slider = persen (50-300, default 150); 100% = 84dp (ukuran dasar layout).
-     */
     private fun applyPetSize() {
         val pct = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getInt(KEY_PET_SIZE, DEFAULT_PET_SIZE)
@@ -154,7 +117,6 @@ class FloatingPetService : Service() {
         }
         petImage.requestLayout()
 
-        // Setelah layout baru terukur, pastikan karakter tidak melewati dasar layar
         floatingView?.post {
             val view = floatingView ?: return@post
             val maxY = (resources.displayMetrics.heightPixels - view.height - 8).coerceAtLeast(0)
@@ -165,7 +127,6 @@ class FloatingPetService : Service() {
         }
     }
 
-    /** Logika drag (geser), tap (klik), gravitasi saat dilepas, dan timer auto-sleep. */
     @SuppressLint("ClickableViewAccessibility")
     private fun setupDragAndTap() {
         var initialX = 0
@@ -174,13 +135,12 @@ class FloatingPetService : Service() {
         var touchDownRawY = 0f
         var isDragging = false
 
-        // Tap singkat = efek "Meow" (+ suara kustom bila ada)
         petImage.setOnClickListener { showMeow() }
 
         petImage.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    // Sentuhan apa pun = bangun + batalkan animasi jatuh yang sedang berjalan
+                    // Hentikan gravitasi saat disentuh
                     fallAnimator?.cancel()
                     wakeUp()
                     resetSleepTimer()
@@ -198,49 +158,56 @@ class FloatingPetService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val deltaX = (event.rawX - touchDownRawX).toInt()
                     val deltaY = (event.rawY - touchDownRawY).toInt()
-                    // Bedakan antara drag dan tap: kalau jari bergeser > TOUCH_SLOP berarti drag
+                    
                     if (!isDragging && (Math.abs(deltaX) > TOUCH_SLOP || Math.abs(deltaY) > TOUCH_SLOP)) {
                         isDragging = true
                     }
                     if (isDragging) {
-                        resetSleepTimer() // drag juga dihitung sebagai aktivitas
-                        layoutParams.x = initialX + deltaX
-                        layoutParams.y = initialY + deltaY
+                        resetSleepTimer()
+                        
+                        // Perbaikan: Pastikan posisi bisa digeser bebas ke atas
+                        var newX = initialX + deltaX
+                        var newY = initialY + deltaY
+                        
+                        // Batasan minimal (agar tidak keluar layar atas/kiri)
+                        if (newY < 0) newY = 0
+                        if (newX < 0) newX = 0
+                        
+                        layoutParams.x = newX
+                        layoutParams.y = newY
+                        
                         floatingView?.let {
                             windowManager.updateViewLayout(it, layoutParams)
                         }
                     }
                     true
                 }
-           MotionEvent.ACTION_UP -> {
-    if (!isDragging) {
-        view.performClick() // dianggap tap
-    } else {
-        // Reset dulu posisinya agar tidak nyangkut di bawah
-        if (layoutParams.y < 0) layoutParams.y = 0 
-        
-        // Fitur gravitasi: dilepas di udara -> jatuh & memantul di dasar layar
-        startFall()
-    }
-    true
-}
+                MotionEvent.ACTION_UP -> {
+                    if (!isDragging) {
+                        view.performClick()
+                    } else {
+                        // Gravitasi berjalan HANYA setelah dilepas
+                        startFall()
+                    }
+                    true
+                }
                 else -> false
             }
         }
     }
 
-    /**
-     * Fitur Gravitasi: animasi jatuh halus ke dasar layar dengan BounceInterpolator
-     * (akselerasi saat jatuh + memantul sedikit saat menyentuh dasar).
-     * Dibatalkan otomatis jika karakter disentuh lagi.
-     */
     private fun startFall() {
         val view = floatingView ?: return
         val viewHeight = if (view.height > 0) view.height else petImage.height
         if (viewHeight <= 0) return
 
         val floorY = (resources.displayMetrics.heightPixels - viewHeight - 8).coerceAtLeast(0)
-        if (layoutParams.y >= floorY) return // sudah di dasar layar
+        
+        // Perbaikan: Jika posisi Y sudah di bawah lantai, paksa naik dulu sebelum jatuh
+        if (layoutParams.y >= floorY) {
+            layoutParams.y = floorY - 10
+            floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
+        }
 
         fallAnimator?.cancel()
         fallAnimator = ValueAnimator.ofInt(layoutParams.y, floorY).apply {
@@ -254,16 +221,12 @@ class FloatingPetService : Service() {
         }
     }
 
-    /** Efek saat karakter di-tap: getar + suara kustom (bila ada) + gelembung "Meow!". */
     private fun showMeow() {
         wakeUp()
         resetSleepTimer()
-
-        // Suara: kustom (custom_sound_path) jika ada, kalau tidak hanya getar bawaan
         vibrate()
         playCustomSound()
 
-        // Gelembung teks "Meow!" muncul di atas karakter
         meowBubble.animate().cancel()
         meowBubble.text = getString(R.string.meow_text)
         meowBubble.visibility = View.VISIBLE
@@ -272,12 +235,10 @@ class FloatingPetService : Service() {
         meowBubble.scaleY = 0.6f
         meowBubble.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start()
 
-        // Karakter sedikit memantul (zoom in-out)
         petImage.animate().scaleX(1.2f).scaleY(1.2f).setDuration(120).withEndAction {
             petImage.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
         }.start()
 
-        // Sembunyikan gelembung setelah 1 detik
         mainHandler.removeCallbacks(hideBubbleRunnable)
         mainHandler.postDelayed(hideBubbleRunnable, 1000)
     }
@@ -287,10 +248,6 @@ class FloatingPetService : Service() {
             .withEndAction { meowBubble.visibility = View.GONE }
             .start()
     }
-
-    // =====================================================================
-    // Fitur Auto-Sleep: 5 menit tanpa sentuhan -> "Zzz..." + gambar meredup
-    // =====================================================================
 
     private fun resetSleepTimer() {
         mainHandler.removeCallbacks(sleepRunnable)
@@ -305,22 +262,15 @@ class FloatingPetService : Service() {
         meowBubble.alpha = 1f
         meowBubble.scaleX = 1f
         meowBubble.scaleY = 1f
-        // Gambar meredup sebagai tanda sedang tidur
         petImage.animate().alpha(0.55f).setDuration(400).start()
     }
 
-    /** Bangunkan karakter: gambar kembali normal & jelas (gelembung ditangani pemanggil). */
     private fun wakeUp() {
         if (!isSleeping) return
         isSleeping = false
         petImage.animate().alpha(1f).setDuration(200).start()
     }
 
-    // =====================================================================
-    // Suara kustom (.mp3/.wav) dengan MediaPlayer
-    // =====================================================================
-
-    /** Putar suara kustom dari internal storage; tidak ada -> tetap memakai getar bawaan. */
     private fun playCustomSound() {
         val soundPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString(KEY_CUSTOM_SOUND_PATH, null)
@@ -341,16 +291,15 @@ class FloatingPetService : Service() {
                     mp.release()
                     if (mediaPlayer === mp) mediaPlayer = null
                 }
-                prepareAsync() // tidak memblokir main thread
+                prepareAsync()
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Gagal memutar suara kustom", e)
+            Log.e("FloatingPet", "Gagal memutar suara kustom", e)
             mediaPlayer?.release()
             mediaPlayer = null
         }
     }
 
-    /** Getar pendek 60 ms (kompatibel untuk semua versi Android). */
     private fun vibrate() {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -374,18 +323,15 @@ class FloatingPetService : Service() {
         mediaPlayer?.release()
         mediaPlayer = null
         Glide.with(applicationContext).clear(petImage)
-        // Wajib: hapus view dari window agar tidak terjadi leak
         floatingView?.let { windowManager.removeView(it) }
         floatingView = null
         isRunning = false
     }
 
     companion object {
-        private const val TAG = "FloatingPetService"
-        private const val TOUCH_SLOP = 12          // piksel; di bawah ini dianggap tap, bukan drag
-        private const val FALL_DURATION_MS = 700L  // durasi animasi jatuh (gravitasi)
+        private const val TOUCH_SLOP = 12
+        private const val FALL_DURATION_MS = 700L
 
-        // Nama file SharedPreferences & key yang dipakai bersama MainActivity
         const val PREFS_NAME = "floating_pet_prefs"
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
@@ -393,16 +339,12 @@ class FloatingPetService : Service() {
         const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
         const val ACTION_UPDATE_SIZE = "com.example.floatingpet.ACTION_UPDATE_SIZE"
 
-        // Slider ukuran: 50 (kecil) - 300 (besar), default 150; 100% = 84dp
         const val MIN_PET_SIZE = 50
         const val MAX_PET_SIZE = 300
         const val DEFAULT_PET_SIZE = 150
         private const val BASE_SIZE_DP = 84f
 
-        // Auto-sleep: 5 menit tanpa sentuhan
         private const val SLEEP_TIMEOUT_MS = 5 * 60 * 1000L
-
-        // Status service (dipakai MainActivity agar tidak mengirim intent ke service mati)
         var isRunning = false
     }
 }
