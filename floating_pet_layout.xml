@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Layout overlay yang melayang di atas aplikasi lain:
-     gelembung teks (Meow / Zzz / balasan Chat AI) di atas + karakter + tombol X
-     + kotak input Chat AI (muncul saat karakter di-tekan lama) -->
+     gelembung teks (Meow / Zzz / "Sedang berpikir..." / balasan Chat AI)
+     di atas + karakter + tombol X.
+     Catatan: kotak input Chat AI berada di window TERPISAH
+     (lihat res/layout/floating_chat_input.xml) agar flag window ini
+     tidak perlu diubah saat chat dibuka -> drag/tap tetap stabil. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
@@ -51,44 +54,4 @@
             android:padding="5dp"
             android:src="@drawable/ic_close" />
     </FrameLayout>
-
-    <!-- Kotak input Chat AI (Dark Mode, border Neon Blue + tombol kirim Neon Green) -->
-    <LinearLayout
-        android:id="@+id/chat_input_container"
-        android:layout_width="220dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_chat_input"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="10dp"
-        android:paddingRight="6dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:visibility="gone">
-
-        <EditText
-            android:id="@+id/chat_input"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@null"
-            android:hint="@string/chat_hint"
-            android:imeOptions="actionSend"
-            android:inputType="text"
-            android:maxLines="3"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#8B949E"
-            android:textSize="13sp" />
-
-        <ImageView
-            android:id="@+id/btn_send"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginLeft="6dp"
-            android:background="@drawable/bg_send_btn"
-            android:contentDescription="@string/send_desc"
-            android:padding="8dp"
-            android:src="@drawable/ic_send" />
-    </LinearLayout>
 </LinearLayout>
