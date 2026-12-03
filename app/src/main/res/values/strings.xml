@@ -29,10 +29,17 @@
     <!-- Fitur Auto-Sleep -->
     <string name="zzz_text">Zzz...</string>
     <!-- Fitur Chat AI -->
-    <string name="api_key_hint">Tempel API key Z.ai di sini</string>
-    <string name="btn_save_key">Simpan API Key</string>
+    <string name="api_key_hint">Tempel API key (Z.ai / OpenRouter)</string>
+    <string name="btn_save_key">Simpan</string>
     <string name="api_key_saved">API key tersimpan. Chat AI aktif!</string>
     <string name="api_key_cleared">API key dihapus</string>
+    <string name="base_url_hint">Alamat API (https://...)</string>
+    <string name="model_hint">Nama model</string>
+    <string name="btn_preset_zai">Z.ai</string>
+    <string name="btn_preset_openrouter">OpenRouter</string>
+    <string name="preset_filled">Preset diisi. Tekan Simpan.</string>
+    <string name="base_url_invalid">Alamat harus diawali https://</string>
+    <string name="openrouter_key_mismatch">Key OpenRouter (sk-or-) harus pakai alamat OpenRouter. Tekan tombol OpenRouter.</string>
     <string name="chat_hint">Tanya kucingmu...</string>
     <string name="send_desc">Kirim</string>
     <string name="thinking_text">Sedang berpikir...</string>
