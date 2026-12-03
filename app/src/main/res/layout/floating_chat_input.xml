@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kotak input Chat AI: window overlay TERPISAH dari karakter.
+     Dibuka saat karakter di-tekan lama (>500 ms), ditutup saat ada sentuhan
+     di luar kotak / tombol back / setelah pesan terkirim.
+     Dark Mode: latar gelap border Neon Blue (@drawable/bg_chat_input)
+     + tombol kirim bulat Neon Green (@drawable/bg_send_btn). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/chat_input_container"
+    android:layout_width="220dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_chat_input"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="10dp"
+    android:paddingRight="6dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <EditText
+        android:id="@+id/chat_input"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="@null"
+        android:hint="@string/chat_hint"
+        android:imeOptions="actionSend"
+        android:inputType="text"
+        android:maxLines="3"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#8B949E"
+        android:textSize="13sp" />
+
+    <ImageView
+        android:id="@+id/btn_send"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginLeft="6dp"
+        android:background="@drawable/bg_send_btn"
+        android:contentDescription="@string/send_desc"
+        android:padding="8dp"
+        android:src="@drawable/ic_send" />
+</LinearLayout>
