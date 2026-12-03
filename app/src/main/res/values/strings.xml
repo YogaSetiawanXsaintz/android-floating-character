@@ -1,33 +1,39 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Floating Pet</string>
-    <string name="app_subtitle">Hewan peliharaan melayang di layar HP</string>
-    <string name="status_granted">Izin overlay: AKTIF</string>
-    <string name="status_not_granted">Izin overlay: belum diberikan</string>
-    <string name="btn_grant_permission">Beri Izin &amp; Tampilkan</string>
-    <string name="btn_show_pet">Tampilkan Hewan</string>
-    <string name="btn_stop_pet">Hentikan Hewan</string>
-    <string name="btn_pick_character">Pilih Karakter Baru</string>
-    <string name="pick_saved">Karakter baru tersimpan! Karakter melayang otomatis memakainya.</string>
-    <string name="pick_failed">Gagal menyimpan gambar</string>
-    <string name="pick_not_image">File yang dipilih bukan gambar</string>
-    <string name="permission_hint">Aktifkan opsi \"Tampilan di atas aplikasi lain\" agar hewan bisa melayang.</string>
-    <string name="pet_started">Karakter melayang aktif. Geser &amp; tap dia!</string>
-    <string name="pet_stopped">Hewan peliharaan dihentikan</string>
-    <string name="meow_text">Meow!</string>
-    <string name="pet_desc">Hewan peliharaan melayang</string>
-    <string name="close_desc">Tutup</string>
-    <string name="how_to_hint">Tips: tombol \"Pilih Karakter Baru\" untuk gambar/GIF dari galeri, \"Ganti Suara\" untuk suara tap. Saat melayang: geser lalu lepaskan untuk efek gravitasi, tap untuk \"Meow!\", diam 5 menit = tidur (Zzz), tekan X untuk menutup.</string>
-    <!-- Fitur Ganti Suara -->
-    <string name="btn_change_sound">Ganti Suara</string>
-    <string name="sound_saved">Suara kustom tersimpan! Tap karakter untuk mendengarnya.</string>
-    <string name="sound_failed">Gagal menyimpan suara</string>
-    <string name="sound_not_audio">File yang dipilih bukan audio (.mp3/.wav)</string>
-    <!-- Fitur Slider Ukuran -->
-    <string name="size_label">Ukuran Karakter</string>
-    <string name="size_label_fmt">Ukuran Karakter: %1$d%%</string>
-    <!-- Fitur Auto-Sleep -->
-    <string name="zzz_text">Zzz...</string>
-    <string name="chat_status_no_key">Chat AI: nonaktif (API Key belum diset)</string>
-    <string name="chat_status_ready">Chat AI: AKTIF - tekan lama kucing untuk ngobrol</string>
+<string name="app_name">Floating Pet</string>
+<string name="app_subtitle">Hewan peliharaan melayang di layar HP</string>
+<string name="status_granted">Izin overlay: AKTIF</string>
+<string name="status_not_granted">Izin overlay: belum diberikan</string>
+<string name="btn_grant_permission">Beri Izin & Tampilkan</string>
+<string name="btn_show_pet">Tampilkan Hewan</string>
+<string name="btn_stop_pet">Hentikan Hewan</string>
+<string name="btn_pick_character">Pilih Karakter Baru</string>
+<string name="pick_saved">Karakter baru tersimpan! Karakter melayang otomatis memakainya.</string>
+<string name="pick_failed">Gagal menyimpan gambar</string>
+<string name="pick_not_image">File yang dipilih bukan gambar</string>
+<string name="permission_hint">Aktifkan opsi \"Tampilan di atas aplikasi lain\" agar hewan bisa melayang.</string>
+<string name="pet_started">Karakter melayang aktif. Geser & tap dia!</string>
+<string name="pet_stopped">Hewan peliharaan dihentikan</string>
+<string name="meow_text">Meow!</string>
+<string name="pet_desc">Hewan peliharaan melayang</string>
+<string name="close_desc">Tutup</string>
+<string name="how_to_hint">Tips: tekan lama kucing untuk Chat AI. Tombol: ganti gambar/GIF & suara tap. Saat melayang: geser lalu lepaskan untuk gravitasi, tap untuk \"Meow!\", diam 5 menit = tidur (Zzz), tekan X untuk menutup.</string>
+<!--  Fitur Ganti Suara  -->
+<string name="btn_change_sound">Ganti Suara</string>
+<string name="sound_saved">Suara kustom tersimpan! Tap karakter untuk mendengarnya.</string>
+<string name="sound_failed">Gagal menyimpan suara</string>
+<string name="sound_not_audio">File yang dipilih bukan audio (.mp3/.wav)</string>
+<!--  Fitur Slider Ukuran  -->
+<string name="size_label">Ukuran Karakter</string>
+<string name="size_label_fmt">Ukuran Karakter: %1$d%%</string>
+<!--  Fitur Auto-Sleep  -->
+<string name="zzz_text">Zzz...</string>
+<!--  Fitur Chat AI  -->
+<string name="chat_hint">Tanya kucingmu...</string>
+<string name="send_desc">Kirim</string>
+<string name="thinking_text">Sedang berpikir...</string>
+<string name="chat_failed">Ups... jaringannya error. Meong!</string>
+<string name="chat_no_api_key">API key belum diset (ZAI_API_KEY)</string>
+<string name="chat_status_ready">Chat AI: AKTIF - tekan lama kucing untuk ngobrol</string>
+<string name="chat_status_no_key">Chat AI: nonaktif (set env ZAI_API_KEY lalu rebuild)</string>
+<string name="chat_system_prompt">Kamu adalah kucing peliharaan virtual yang lucu dan menggemaskan. Jawab dengan sangat singkat, maksimal 1-2 kalimat pendek. Gunakan bahasa Indonesia yang imut, emoji kucing, dan sesekali kata Meong. Jangan gunakan format markdown.</string>
 </resources>
