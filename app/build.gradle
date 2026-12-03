@@ -10,9 +10,19 @@ plugins {
 //   Windows     : set ZAI_API_KEY=xxxx
 // Nilai bisa diakses di kode sebagai BuildConfig.API_KEY / BuildConfig.BASE_URL
 // ------------------------------------------------------------------
-def zaiApiKey = "c61941eadaeb400c9d9d50f8ffb559ed.9hsCyNBhJJ7nFphq"
-def zaiBaseUrl = "https://api.z.ai/api/paas/v4/"
-def zaiModel = "glm-4.5v-flash"
+def zaiApiKey = (System.getenv("ZAI_API_KEY") ?: "")
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+// Default: endpoint OpenAI-compatible milik Z.ai (bisa diganti via env ZAI_BASE_URL)
+def zaiBaseUrl = (System.getenv("ZAI_BASE_URL") ?: "https://api.z.ai/api/paas/v4/")
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+// Nama model bisa diganti via env ZAI_MODEL (mis. glm-4.7, glm-5.3-flash).
+// Default glm-4.7-flash: model gratis Z.ai (teks saja). glm-4.5-flash sudah
+// tidak ada di daftar model Z.ai -> error HTTP 400 "Unknown Model" (1211).
+def zaiModel = (System.getenv("ZAI_MODEL") ?: "glm-4.7-flash")
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
 
 android {
     namespace 'com.example.floatingpet'
