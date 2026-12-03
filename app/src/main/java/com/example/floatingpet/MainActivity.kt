@@ -1,8 +1,11 @@
 package com.example.floatingpet
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +17,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.bumptech.glide.Glide
@@ -29,12 +33,14 @@ import java.io.IOException
  * 4. Memilih suara kustom (.mp3/.wav) dari file picker (key: custom_sound_path).
  * 5. Slider "Ukuran Karakter" (50-300, default 150) -> SharedPreferences (key: pet_size),
  *    dan mengirim Intent ACTION_UPDATE_SIZE ke service agar ukuran langsung berubah.
+ * 6. Menampilkan status Chat AI (aktif jika BuildConfig.API_KEY dari env terisi).
  *
  * Tema: Dark Mode (#0D1117) dengan aksen neon (dibuat inline di activity_main.xml).
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
+    private lateinit var chatStatus: TextView
     private lateinit var imgPreview: ImageView
     private lateinit var btnPick: Button
     private lateinit var btnSound: Button
@@ -71,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         statusText = findViewById(R.id.status_text)
+        chatStatus = findViewById(R.id.chat_status)
         imgPreview = findViewById(R.id.img_preview)
         btnPick = findViewById(R.id.btn_pick)
         btnSound = findViewById(R.id.btn_sound)
@@ -103,6 +110,26 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshUi()
         loadPreview()
+        showLastCrashIfAny()
+    }
+
+    /**
+     * Jika karakter melayang sempat crash (hilang tiba-tiba), tampilkan error
+     * terakhirnya di sini. Tekan "Salin" lalu kirim teksnya untuk dianalisis.
+     */
+    private fun showLastCrashIfAny() {
+        val crash = prefs.getString(FloatingPetService.KEY_LAST_CRASH, null) ?: return
+        prefs.edit().remove(FloatingPetService.KEY_LAST_CRASH).apply()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.crash_title)
+            .setMessage(crash.take(1500))
+            .setPositiveButton(R.string.crash_copy) { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("FloatingPet error", crash))
+                Toast.makeText(this, getString(R.string.crash_copied), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.crash_close, null)
+            .show()
     }
 
     private fun refreshUi() {
@@ -112,6 +139,18 @@ class MainActivity : AppCompatActivity() {
         )
         btnStart.text = getString(
             if (granted) R.string.btn_show_pet else R.string.btn_grant_permission
+        )
+        refreshChatStatus()
+    }
+
+    /** Status Chat AI: aktif bila BuildConfig.API_KEY (dari env ZAI_API_KEY) terisi. */
+    private fun refreshChatStatus() {
+        val ready = BuildConfig.API_KEY.isNotBlank()
+        chatStatus.text = getString(
+            if (ready) R.string.chat_status_ready else R.string.chat_status_no_key
+        )
+        chatStatus.setTextColor(
+            if (ready) Color.parseColor("#00E676") else Color.parseColor("#FF7B72")
         )
     }
 
