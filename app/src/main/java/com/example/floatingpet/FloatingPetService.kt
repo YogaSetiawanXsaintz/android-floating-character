@@ -23,7 +23,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
-import android.view.animation.BounceInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
  *   dideteksi via Handler.postDelayed) membuka kotak Chat AI, BUKAN "Meow".
  * - Chat AI: kotak input (EditText + tombol Kirim) tampil sebagai WINDOW
  *   OVERLAY TERPISAH dari karakter. Window pet tidak pernah berubah flag,
- *   sehingga drag/tap/gravitasi tetap berjalan normal saat chat terbuka.
+ *   sehingga drag/tap tetap berjalan normal saat chat terbuka.
  *   Window chat langsung dibuat focusable (agar EditText bisa menampilkan
  *   keyboard) dengan FLAG_NOT_TOUCH_MODAL (sentuhan di luar kotak tetap
  *   diteruskan ke aplikasi lain) + FLAG_WATCH_OUTSIDE_TOUCH (sentuhan di
@@ -65,7 +65,10 @@ import kotlin.math.roundToInt
  * - Gambar kustom dari galeri (prioritas) atau default res/drawable (pet.png / pet.gif),
  *   GIF dianimasikan dengan Glide.
  * - Ukuran karakter dari slider (key: pet_size), update langsung via ACTION_UPDATE_SIZE.
- * - Gravitasi: dilepas setelah digeser -> jatuh halus lalu memantul di dasar layar.
+ * - Drag normal: karakter diam di posisi terakhir saat dilepas (tanpa gravitasi),
+ *   dan tidak bisa digeser keluar layar.
+ * - Saat Chat AI dibuka, karakter otomatis naik ke atas zona keyboard agar tidak
+ *   tertutup keyboard, lalu kembali ke posisi semula saat chat ditutup.
  * - Auto-sleep: 5 menit tanpa sentuhan -> tampil "Zzz..." + gambar meredup.
  */
 class FloatingPetService : Service() {
@@ -81,8 +84,10 @@ class FloatingPetService : Service() {
     private var chatWindowView: View? = null
     private var chatEditText: EditText? = null
 
-    // Animasi jatuh (gravitasi), pemutar suara & status gestur
-    private var fallAnimator: ValueAnimator? = null
+    // Animasi geser karakter (naik saat chat dibuka / turun saat ditutup),
+    // posisi Y sebelum diangkat, pemutar suara & status gestur
+    private var moveAnimator: ValueAnimator? = null
+    private var petYBeforeChat: Int? = null
     private var mediaPlayer: MediaPlayer? = null
     private var isSleeping = false
     private var isLongPressed = false
@@ -240,7 +245,10 @@ class FloatingPetService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
-            val pos = computeChatPosition(chatView.measuredWidth, chatView.measuredHeight)
+            // Angkat karakter dulu agar tidak tertutup keyboard, lalu letakkan
+            // kotak chat relatif terhadap posisi BARU karakter
+            val petY = liftPetAboveKeyboard()
+            val pos = computeChatPosition(chatView.measuredWidth, chatView.measuredHeight, petY)
             x = pos.x
             y = pos.y
         }
@@ -259,9 +267,15 @@ class FloatingPetService : Service() {
         resetSleepTimer()
     }
 
-    /** Tutup kotak input & keyboard. Flag window karakter tidak pernah diubah. */
-    private fun closeChatInput() {
+    /**
+     * Tutup kotak input & keyboard. Flag window karakter tidak pernah diubah.
+     * restorePet = true -> karakter yang tadi diangkat kembali ke posisi semula.
+     */
+    private fun closeChatInput(restorePet: Boolean = true) {
         val view = chatWindowView ?: return
+        val originalY = petYBeforeChat
+        petYBeforeChat = null
+        if (restorePet && originalY != null) animatePetTo(originalY)
         chatWindowView = null
         chatEditText?.let { editText ->
             editText.clearFocus()
@@ -277,12 +291,50 @@ class FloatingPetService : Service() {
     }
 
     /**
+     * Keyboard (IME) selalu tampil DI ATAS semua overlay, jadi karakter yang berada
+     * di bagian bawah layar akan tertutup keyboard saat mengetik (terlihat seperti
+     * "gambar hilang"). Fungsi ini menaikkan karakter ke atas zona keyboard bila
+     * perlu, menyimpan posisi lamanya, dan mengembalikan posisi Y tujuan.
+     */
+    private fun liftPetAboveKeyboard(): Int {
+        val view = floatingView ?: return layoutParams.y
+        val dm = resources.displayMetrics
+        val viewH = if (view.height > 0) view.height else petImage.height
+        val safeBottom = (dm.heightPixels * IME_SAFE_BOTTOM_RATIO).toInt()
+
+        // Batas bawah karakter: harus berakhir di atas zona keyboard
+        val maxY = (safeBottom - viewH).coerceAtLeast(0)
+        if (layoutParams.y <= maxY) return layoutParams.y // sudah aman
+
+        // Naikkan secukupnya saja: tepat di atas zona keyboard
+        val target = maxY
+        petYBeforeChat = layoutParams.y
+        animatePetTo(target)
+        return target
+    }
+
+    /** Geser karakter secara halus ke posisi Y tertentu. */
+    private fun animatePetTo(targetY: Int) {
+        if (floatingView == null) return
+        moveAnimator?.cancel()
+        moveAnimator = ValueAnimator.ofInt(layoutParams.y, targetY).apply {
+            duration = MOVE_DURATION_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                layoutParams.y = anim.animatedValue as Int
+                floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
+            }
+            start()
+        }
+    }
+
+    /**
      * Hitung posisi kotak chat: terpusat horizontal terhadap karakter dan
      * utamanya di ATAS karakter; bila tidak muat digeser ke bawah karakter.
      * Bila posisinya jatuh di zona keyboard (IME), kotak diangkat ke zona
      * aman agar tidak tertutup keyboard saat pengguna mulai mengetik.
      */
-    private fun computeChatPosition(chatWidth: Int, chatHeight: Int): Point {
+    private fun computeChatPosition(chatWidth: Int, chatHeight: Int, petY: Int = layoutParams.y): Point {
         val dm = resources.displayMetrics
         val margin = (8 * dm.density).roundToInt()
         val gap = (12 * dm.density).roundToInt()
@@ -294,8 +346,8 @@ class FloatingPetService : Service() {
             .coerceIn(margin, (dm.widthPixels - chatWidth - margin).coerceAtLeast(margin))
 
         // Vertikal: utamakan di atas karakter, fallback di bawah karakter
-        var y = layoutParams.y - chatHeight - gap
-        if (y < 0) y = layoutParams.y + petH + gap
+        var y = petY - chatHeight - gap
+        if (y < 0) y = petY + petH + gap
         // Jangan sampai tertutup keyboard: angkat ke atas zona aman IME
         val imeSafeBottom = (dm.heightPixels * IME_SAFE_BOTTOM_RATIO).toInt()
         if (y + chatHeight > imeSafeBottom) y = imeSafeBottom - chatHeight
@@ -462,7 +514,7 @@ class FloatingPetService : Service() {
     }
 
     // =====================================================================
-    // Sentuhan: drag, tap "Meow", tekan lama = Chat AI, gravitasi saat dilepas
+    // Sentuhan: drag, tap "Meow", tekan lama = Chat AI
     // =====================================================================
 
     /** Logika drag (geser), tap (klik), tekan lama (Chat AI), dan timer auto-sleep. */
@@ -479,8 +531,8 @@ class FloatingPetService : Service() {
         petImage.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    // Sentuhan apa pun = bangun + batalkan animasi jatuh yang sedang berjalan
-                    fallAnimator?.cancel()
+                    // Sentuhan apa pun = bangun + hentikan animasi geser yang sedang berjalan
+                    moveAnimator?.cancel()
                     wakeUp()
                     resetSleepTimer()
                     isLongPressed = false
@@ -489,8 +541,9 @@ class FloatingPetService : Service() {
                     mainHandler.removeCallbacks(hideBubbleRunnable)
                     meowBubble.visibility = View.GONE
 
-                    // Kotak chat yang masih terbuka ditutup dulu (sentuhan di luar kotak)
-                    closeChatInput()
+                    // Kotak chat yang masih terbuka ditutup dulu. Karakter TIDAK
+                    // dikembalikan ke posisi lama karena pengguna sedang memegangnya.
+                    closeChatInput(restorePet = false)
 
                     initialX = layoutParams.x
                     initialY = layoutParams.y
@@ -515,9 +568,13 @@ class FloatingPetService : Service() {
                     }
                     if (isDraggingGesture) {
                         resetSleepTimer() // drag juga dihitung sebagai aktivitas
-                        layoutParams.x = initialX + deltaX
-                        layoutParams.y = initialY + deltaY
                         floatingView?.let {
+                            // Batasi agar karakter tidak bisa digeser keluar layar
+                            val dm = resources.displayMetrics
+                            val maxX = (dm.widthPixels - it.width).coerceAtLeast(0)
+                            val maxY = (dm.heightPixels - it.height).coerceAtLeast(0)
+                            layoutParams.x = (initialX + deltaX).coerceIn(0, maxX)
+                            layoutParams.y = (initialY + deltaY).coerceIn(0, maxY)
                             windowManager.updateViewLayout(it, layoutParams)
                         }
                     }
@@ -528,8 +585,7 @@ class FloatingPetService : Service() {
                     when {
                         // Tap biasa: hanya jika bukan drag dan bukan tekan lama
                         !isDraggingGesture && !isLongPressed -> view.performClick()
-                        // Fitur gravitasi: dilepas di udara setelah digeser -> jatuh & memantul
-                        isDraggingGesture -> startFall()
+                        // Drag selesai: karakter diam di posisi terakhir (tanpa gravitasi).
                         // Tekan lama: JANGAN tampilkan "Meow" (kotak Chat AI sudah terbuka)
                         else -> Unit
                     }
@@ -553,31 +609,6 @@ class FloatingPetService : Service() {
         isLongPressed = true
         vibrate() // umpan balik haptic: tekan lama terdeteksi
         openChatInput()
-    }
-
-    /**
-     * Fitur Gravitasi: animasi jatuh halus ke dasar layar dengan BounceInterpolator
-     * (akselerasi saat jatuh + memantul sedikit saat menyentuh dasar).
-     * Dibatalkan otomatis jika karakter disentuh lagi.
-     */
-    private fun startFall() {
-        val view = floatingView ?: return
-        val viewHeight = if (view.height > 0) view.height else petImage.height
-        if (viewHeight <= 0) return
-
-        val floorY = (resources.displayMetrics.heightPixels - viewHeight - 8).coerceAtLeast(0)
-        if (layoutParams.y >= floorY) return // sudah di dasar layar
-
-        fallAnimator?.cancel()
-        fallAnimator = ValueAnimator.ofInt(layoutParams.y, floorY).apply {
-            duration = FALL_DURATION_MS
-            interpolator = BounceInterpolator()
-            addUpdateListener { anim ->
-                layoutParams.y = anim.animatedValue as Int
-                floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
-            }
-            start()
-        }
     }
 
     /** Efek saat karakter di-tap: getar + suara kustom (bila ada) + gelembung "Meow!". */
@@ -704,7 +735,7 @@ class FloatingPetService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
-        fallAnimator?.cancel()
+        moveAnimator?.cancel()
         mediaPlayer?.release()
         mediaPlayer = null
         // Batalkan request Chat AI yang masih berjalan
@@ -729,7 +760,7 @@ class FloatingPetService : Service() {
     companion object {
         private const val TAG = "FloatingPetService"
         private const val TOUCH_SLOP_DP = 20f      // dp; geser di bawah ini = tap / tekan lama
-        private const val FALL_DURATION_MS = 700L  // durasi animasi jatuh (gravitasi)
+        private const val MOVE_DURATION_MS = 250L  // durasi animasi naik/turun saat chat dibuka/ditutup
         private const val LONG_PRESS_TIMEOUT_MS = 400L // durasi tekan lama -> Chat AI
 
         // Durasi tampil gelembung (ms)
