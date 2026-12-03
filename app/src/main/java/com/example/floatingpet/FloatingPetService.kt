@@ -463,9 +463,13 @@ class FloatingPetService : Service() {
                 // Request lama yang sengaja dibatalkan jangan menampilkan pesan error
                 if (call.isCanceled()) return
                 Log.e(TAG, "Chat AI gagal", e)
+                // Tampilkan jenis error jaringan yang sebenarnya, mis.
+                // UnknownHostException (tidak ada internet / DNS gagal) atau
+                // SocketTimeoutException (server terlalu lama menjawab)
+                val detail = "${e.javaClass.simpleName}: ${e.message ?: "-"}".take(140)
                 mainHandler.post {
                     if (floatingView == null) return@post // service sudah ditutup
-                    showBubble(getString(R.string.chat_failed), ERROR_BUBBLE_MS)
+                    showBubble("${getString(R.string.chat_failed)}\n($detail)", ERROR_BUBBLE_MS)
                 }
             }
 
@@ -473,8 +477,11 @@ class FloatingPetService : Service() {
                 // Hasil: Pair(teks balasan, true) atau Pair(teks error, false)
                 val result: Pair<String, Boolean> = try {
                     val reply = parseChatReply(response)
-                    if (reply.isNullOrBlank()) Pair(getString(R.string.chat_failed), false)
-                    else Pair(reply, true)
+                    if (reply.isNullOrBlank()) {
+                        Pair("${getString(R.string.chat_failed)}\n(balasan AI kosong)", false)
+                    } else {
+                        Pair(reply, true)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Gagal membaca balasan API", e)
                     Pair(getString(R.string.chat_api_error, e.message ?: e.javaClass.simpleName), false)
@@ -496,7 +503,7 @@ class FloatingPetService : Service() {
         // crash dan karakter hilang setiap kali tombol Kirim ditekan.
         val systemPrompt = this@FloatingPetService.getString(R.string.chat_system_prompt)
         val json = JSONObject().apply {
-            put("model", BuildConfig.MODEL)
+            put("model", resolveModel(this@FloatingPetService))
             put("messages", JSONArray().apply {
                 // Persona AI: kucing lucu & imut (System Prompt)
                 put(
@@ -510,11 +517,24 @@ class FloatingPetService : Service() {
                         .put("content", message)
                 )
             })
-            // Matikan mode "berpikir" (thinking). Kalau aktif, token habis untuk
-            // proses berpikir dan balasan bisa kosong. Didukung GLM-4.6 ke atas.
-            put("thinking", JSONObject().put("type", "disabled"))
             put("temperature", 0.8)
-            put("max_tokens", 300)
+            val base = resolveBaseUrl(this@FloatingPetService).lowercase()
+            when {
+                // Z.ai: matikan mode "berpikir" (thinking) agar token tidak habis
+                // untuk proses berpikir dan balasan tidak kosong (GLM-4.6 ke atas)
+                "z.ai" in base || "bigmodel.cn" in base -> {
+                    put("thinking", JSONObject().put("type", "disabled"))
+                    put("max_tokens", 300)
+                }
+                // OpenRouter: banyak model gratis selalu "berpikir" dulu. Minta
+                // berpikir sesingkat mungkin & beri ruang token lebih besar
+                // supaya masih ada sisa untuk jawaban.
+                "openrouter.ai" in base -> {
+                    put("reasoning", JSONObject().put("effort", "low").put("exclude", true))
+                    put("max_tokens", 1000)
+                }
+                else -> put("max_tokens", 800)
+            }
         }
         return json.toString()
             .toRequestBody("application/json; charset=utf-8".toMediaType())
@@ -525,7 +545,7 @@ class FloatingPetService : Service() {
      * otomatis diberi akhiran /chat/completions (tidak dobel bila sudah lengkap).
      */
     private fun buildChatEndpointUrl(): String {
-        val base = BuildConfig.BASE_URL.trimEnd('/')
+        val base = resolveBaseUrl(this).trimEnd('/')
         return if (base.endsWith("/chat/completions")) {
             base
         } else {
@@ -550,12 +570,15 @@ class FloatingPetService : Service() {
                 }
                 throw IOException("HTTP ${resp.code} - $detail")
             }
-            return JSONObject(raw)
+            val content = JSONObject(raw)
                 .getJSONArray("choices")
                 .getJSONObject(0)
                 .getJSONObject("message")
-                .getString("content")
-                .trim()
+                .opt("content")
+            // content bisa null (mis. model hanya "berpikir" lalu token habis);
+            // org.json di Android mengubah null jadi teks "null", jadi dicek manual
+            if (content == null || content == JSONObject.NULL) return null
+            return content.toString().trim()
         }
     }
 
@@ -878,6 +901,28 @@ class FloatingPetService : Service() {
         const val KEY_PET_SIZE = "pet_size"
         const val KEY_LAST_CRASH = "last_crash"
         const val KEY_API_KEY = "api_key"
+        const val KEY_BASE_URL = "base_url"
+        const val KEY_MODEL = "model"
+
+        // Preset penyedia AI (format OpenAI-compatible)
+        const val ZAI_BASE_URL = "https://api.z.ai/api/paas/v4/"
+        const val ZAI_MODEL = "glm-4.7-flash"
+        const val OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1/"
+        const val OPENROUTER_MODEL = "z-ai/glm-5.3-flash:free"
+
+        /** Alamat API: isian di aplikasi (prioritas), kalau kosong bawaan build. */
+        fun resolveBaseUrl(context: android.content.Context): String {
+            val saved = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_BASE_URL, null).orEmpty().trim()
+            return if (saved.isNotBlank()) saved else BuildConfig.BASE_URL
+        }
+
+        /** Nama model: isian di aplikasi (prioritas), kalau kosong bawaan build. */
+        fun resolveModel(context: android.content.Context): String {
+            val saved = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_MODEL, null).orEmpty().trim()
+            return if (saved.isNotBlank()) saved else BuildConfig.MODEL
+        }
 
         /**
          * API key yang dipakai: yang diisi pengguna di aplikasi (prioritas),
