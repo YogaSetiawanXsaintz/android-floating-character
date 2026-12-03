@@ -105,6 +105,9 @@ class FloatingPetService : Service() {
     private var isLongPressed = false
     private var isDraggingGesture = false
     private var isTouching = false
+    // true = perubahan tinggi window karena gelembung sudah dikompensasi manual,
+    // jadi listener layout tidak boleh menggeser lagi (mencegah posisi dobel)
+    private var bubbleShiftHandled = false
 
     // OkHttp untuk Chat AI (endpoint & key diambil dari BuildConfig, bukan hardcode)
     private val okHttpClient = OkHttpClient.Builder()
@@ -186,6 +189,10 @@ class FloatingPetService : Service() {
             val oldH = oldBottom - oldTop
             val newH = bottom - top
             if (oldH <= 0 || newH == oldH) return@addOnLayoutChangeListener
+            if (bubbleShiftHandled) {
+                bubbleShiftHandled = false
+                return@addOnLayoutChangeListener
+            }
             if (isTouching || moveAnimator?.isRunning == true || wanderAnimator?.isRunning == true) {
                 return@addOnLayoutChangeListener
             }
@@ -350,6 +357,19 @@ class FloatingPetService : Service() {
         petYBeforeChat = layoutParams.y
         animatePetTo(target)
         return target
+    }
+
+    /** Sembunyikan gelembung seketika tanpa membuat karakter bergeser di layar. */
+    private fun hideBubbleKeepingPosition() {
+        val offset = bubbleOffset() // dihitung SEBELUM disembunyikan
+        if (meowBubble.visibility == View.GONE) return
+        meowBubble.visibility = View.GONE
+        val view = floatingView ?: return
+        if (offset <= 0) return
+        val maxY = (resources.displayMetrics.heightPixels - (view.height - offset)).coerceAtLeast(0)
+        layoutParams.y = (layoutParams.y + offset).coerceIn(0, maxY)
+        bubbleShiftHandled = true
+        windowManager.updateViewLayout(view, layoutParams)
     }
 
     /** Tinggi gelembung teks (+ margin) yang sedang tampil di atas karakter. */
@@ -677,7 +697,11 @@ class FloatingPetService : Service() {
                     isDraggingGesture = false
                     meowBubble.animate().cancel()
                     mainHandler.removeCallbacks(hideBubbleRunnable)
-                    meowBubble.visibility = View.GONE
+                    // Gelembung lama disembunyikan sambil menurunkan window setinggi
+                    // gelembung. Dulu window tidak diturunkan saat jari menempel,
+                    // tapi tetap dinaikkan saat gelembung baru muncul -> setiap tap
+                    // berulang membuat karakter makin naik.
+                    hideBubbleKeepingPosition()
 
                     // Kotak chat yang masih terbuka ditutup dulu. Karakter TIDAK
                     // dikembalikan ke posisi lama karena pengguna sedang memegangnya.
