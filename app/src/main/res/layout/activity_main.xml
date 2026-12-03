@@ -59,36 +59,91 @@
         android:text="@string/chat_status_no_key"
         android:textSize="12sp" />
 
-    <!-- Kolom API key Chat AI (disimpan di HP, tidak perlu rebuild) -->
-    <LinearLayout
+    <!-- Pengaturan Chat AI (disimpan di HP, tidak perlu rebuild):
+         API key, alamat API & model + tombol preset Z.ai / OpenRouter -->
+    <EditText
+        android:id="@+id/et_api_key"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:gravity="center_vertical"
+        android:background="@drawable/bg_chat_input"
+        android:hint="@string/api_key_hint"
+        android:importantForAutofill="no"
+        android:inputType="textPassword"
+        android:maxLines="1"
+        android:padding="12dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#8B949E"
+        android:textSize="13sp" />
+
+    <EditText
+        android:id="@+id/et_base_url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_chat_input"
+        android:hint="@string/base_url_hint"
+        android:importantForAutofill="no"
+        android:inputType="textUri"
+        android:maxLines="1"
+        android:padding="12dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#8B949E"
+        android:textSize="13sp" />
+
+    <EditText
+        android:id="@+id/et_model"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_chat_input"
+        android:hint="@string/model_hint"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:maxLines="1"
+        android:padding="12dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#8B949E"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:orientation="horizontal">
 
-        <EditText
-            android:id="@+id/et_api_key"
+        <Button
+            android:id="@+id/btn_preset_zai"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/bg_chat_input"
-            android:hint="@string/api_key_hint"
-            android:importantForAutofill="no"
-            android:inputType="textPassword"
-            android:maxLines="1"
-            android:padding="12dp"
+            android:backgroundTint="#30363D"
+            android:text="@string/btn_preset_zai"
+            android:textAllCaps="false"
             android:textColor="#FFFFFF"
-            android:textColorHint="#8B949E"
-            android:textSize="13sp" />
-
+            android:textSize="12sp"
+            android:textStyle="bold" />
+        <Button
+            android:id="@+id/btn_preset_openrouter"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:backgroundTint="#30363D"
+            android:text="@string/btn_preset_openrouter"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
         <Button
             android:id="@+id/btn_save_key"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
             android:backgroundTint="#00E5FF"
             android:text="@string/btn_save_key"
+            android:textAllCaps="false"
             android:textColor="#0D1117"
             android:textSize="12sp"
             android:textStyle="bold" />
