@@ -47,5 +47,21 @@
             android:contentDescription="@string/close_desc"
             android:padding="5dp"
             android:src="@drawable/ic_close" />
+
+        <!-- Angka merah: jumlah pesan room yang belum dibaca -->
+        <TextView
+            android:id="@+id/pet_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="20dp"
+            android:layout_gravity="start|top"
+            android:background="@drawable/bg_badge"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:paddingLeft="5dp"
+            android:paddingRight="5dp"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

@@ -1,42 +1,185 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kotak input Chat AI: window overlay TERPISAH dari karakter.
-     Dibuka saat karakter di-tekan lama (>500 ms), ditutup saat ada sentuhan
-     di luar kotak / tombol back / setelah pesan terkirim.
-     Dark Mode: latar gelap border Neon Blue (@drawable/bg_chat_input)
-     + tombol kirim bulat Neon Green (@drawable/bg_send_btn). -->
+<!-- Kotak chat melayang (window TERPISAH dari karakter), dibuka dengan tekan lama.
+     Atas  : tab "Tanya AI" | "Room" + kode room aktif
+     Tengah: kolom pesan + tombol kirim
+     Lobby : isian nama & kode room (muncul di mode Room bila belum masuk room) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/chat_input_container"
-    android:layout_width="220dp"
+    android:layout_width="270dp"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_chat_input"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingLeft="10dp"
-    android:paddingRight="6dp"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
-     
-    <EditText
-        android:id="@+id/chat_input"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:background="@null"
-        android:hint="@string/chat_hint"
-        android:imeOptions="actionSend"
-        android:inputType="text"
-        android:maxLines="3"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#8B949E"
-        android:textSize="13sp" />
+    android:orientation="vertical"
+    android:padding="8dp">
 
-    <ImageView
-        android:id="@+id/btn_send"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
-        android:layout_marginLeft="6dp"
-        android:background="@drawable/bg_send_btn"
-        android:contentDescription="@string/send_desc"
-        android:padding="8dp"
-        android:src="@drawable/ic_send" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tab_ai"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_tab_on"
+            android:paddingLeft="12dp"
+            android:paddingTop="4dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="4dp"
+            android:text="@string/tab_ai"
+            android:textColor="#0D1117"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tab_room"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_tab_off"
+            android:paddingLeft="12dp"
+            android:paddingTop="4dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="4dp"
+            android:text="@string/tab_room"
+            android:textColor="#8B949E"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_room_code"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:gravity="end"
+            android:textColor="#39FF88"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/input_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/chat_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/chat_hint"
+            android:imeOptions="actionSend"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="3"
+            android:paddingStart="4dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#8B949E"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/btn_send"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_send_btn"
+            android:contentDescription="@string/send_desc"
+            android:padding="8dp"
+            android:src="@drawable/ic_send" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/room_lobby"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/room_lobby_desc"
+            android:textColor="#8B949E"
+            android:textSize="11sp" />
+
+        <EditText
+            android:id="@+id/et_room_nick"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_room_field"
+            android:hint="@string/room_nick_hint"
+            android:importantForAutofill="no"
+            android:inputType="textPersonName|textCapWords"
+            android:maxLength="24"
+            android:maxLines="1"
+            android:padding="8dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#8B949E"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/et_room_code"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_room_field"
+            android:fontFamily="monospace"
+            android:hint="@string/room_code_hint"
+            android:importantForAutofill="no"
+            android:inputType="textCapCharacters|textNoSuggestions"
+            android:maxLength="7"
+            android:maxLines="1"
+            android:padding="8dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#8B949E"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tv_room_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#FF7B72"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btn_room_join"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_tab_on"
+                android:gravity="center"
+                android:padding="8dp"
+                android:text="@string/room_join"
+                android:textColor="#0D1117"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btn_room_create"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_small_btn"
+                android:gravity="center"
+                android:padding="8dp"
+                android:text="@string/room_create"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>
