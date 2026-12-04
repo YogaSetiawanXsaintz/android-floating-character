@@ -85,7 +85,7 @@ object RoomClient {
 
     /**
      * Panggil fungsi RPC. Hasil selalu dikirim ke main thread:
-     * onResult(json) jika server menjawab, onResult(null) jika gagal jaringan.
+     * onResult(json) jika server menjawab, atau {"error":"network","detail":…} jika gagal jaringan.
      */
     fun rpc(fn: String, body: JSONObject, onResult: (JSONObject?) -> Unit) {
         val request = Request.Builder()
@@ -96,7 +96,9 @@ object RoomClient {
             .build()
         http.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                main.post { onResult(null) }
+                // Simpan penyebab teknisnya supaya bisa terlihat di pesan error
+                val detail = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".take(160)
+                main.post { onResult(JSONObject().put("error", "network").put("detail", detail)) }
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -158,6 +160,12 @@ object RoomClient {
     /** Ubah kode error server menjadi pesan yang mudah dipahami. */
     fun errorText(context: Context, json: JSONObject?): String {
         val code = json?.optString("error").orEmpty()
+        if (code == "network") {
+            return context.getString(R.string.room_err_network) + "\n(" + json?.optString("detail").orEmpty() + ")"
+        }
+        if (code.startsWith("http_")) {
+            return context.getString(R.string.room_err_generic) + " ($code)"
+        }
         return context.getString(
             when {
                 json == null -> R.string.room_err_network

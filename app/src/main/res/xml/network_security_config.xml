@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android lama (7.x ke bawah) belum mengenal beberapa sertifikat induk yang lebih baru
+     (Let's Encrypt ISRG Root & Google Trust Services). Tanpa ini, koneksi ke server room
+     gagal di HP lama. Sertifikat sistem tetap dipercaya seperti biasa. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/extra_roots" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
