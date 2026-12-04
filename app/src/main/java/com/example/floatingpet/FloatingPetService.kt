@@ -99,15 +99,35 @@ class FloatingPetService : Service() {
     private lateinit var meowBubble: TextView
     private lateinit var petBadge: TextView
 
-    // ===== Room chat (kode ajak) =====
+    private lateinit var roomActions: View
+
+    // ===== Room chat (banyak room) =====
+    private var rooms = listOf<RoomInfo>()
+    private var roomsLoaded = false
+    private val roomKnownLast = mutableMapOf<String, Long>() // id room -> id pesan terakhir yang sudah diketahui
+    private var roomListInFlight = false
+    private var roomFetchInFlight: String? = null
     private var roomWindowView: View? = null
-    private var roomLastId = 0L
-    private var roomUnread = 0
-    private var roomHistoryLoaded = false
-    private var roomPollInFlight = false
-    private var roomOnlineText = ""
-    private var roomLeaveArmed = false
-    private val roomMessages = mutableListOf<JSONObject>()
+    private var roomMode = RoomMode.LIST
+    private var roomMenuOpen = false
+    private var openRoomId: String? = null
+    private var openRoomName = ""
+    private var openRoomOwner = false
+    private var openLastId = 0L
+    private var openHistoryLoaded = false
+    private var openOnline = 0
+    private var openMembers = 0
+    private var openPeople = JSONArray()
+    private val openMessages = mutableListOf<JSONObject>()
+    private var bubbleTarget: ReplyTarget? = null   // pesan room yang sedang tampil di gelembung
+    private var replyTarget: ReplyTarget? = null    // pesan yang sedang dibalas di kotak chat
+    private var shareCodeShown: String? = null      // kode asli, hanya selama layar Bagikan terbuka
+    private var confirmTitle = ""
+    private var confirmMessage = ""
+    private var confirmAction = ""
+    private var confirmDanger = false
+    private var confirmOnYes: (() -> Unit)? = null
+    private var confirmReturnMode = RoomMode.LIST
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // Kotak Chat AI: window overlay kedua (terpisah dari window karakter)
@@ -121,7 +141,6 @@ class FloatingPetService : Service() {
 
     // Gerak sendiri (jalan kiri-kanan / lompat kecil) & pengingat
     private var wanderAnimator: ValueAnimator? = null
-    private val reminderLastFired = mutableMapOf<Long, String>() // id -> "tanggal jam:menit"
     private var mediaPlayer: MediaPlayer? = null
     private var isSleeping = false
     private var isLongPressed = false
@@ -174,8 +193,13 @@ class FloatingPetService : Service() {
         petImage = root.findViewById(R.id.pet_image)
         meowBubble = root.findViewById(R.id.meow_bubble)
         petBadge = root.findViewById(R.id.pet_badge)
-        // Gelembung pesan teman bisa diketuk untuk membuka jendela room
-        meowBubble.setOnClickListener { if (roomUnread > 0) openRoomWindow() }
+        roomActions = root.findViewById(R.id.room_actions)
+        // Gelembung pesan room: ketuk gelembung / "Buka room" = buka room itu, "Balas" = balas langsung
+        meowBubble.setOnClickListener {
+            if (roomActions.visibility == View.VISIBLE) bubbleTarget?.let { openRoomWindow(it.roomId) }
+        }
+        root.findViewById<View>(R.id.btn_bubble_open).setOnClickListener { bubbleTarget?.let { openRoomWindow(it.roomId) } }
+        root.findViewById<View>(R.id.btn_bubble_reply).setOnClickListener { replyFromBubble() }
         val closeButton = root.findViewById<ImageView>(R.id.btn_close)
 
         // 2. Siapkan parameter window overlay
@@ -240,12 +264,12 @@ class FloatingPetService : Service() {
         // 6. Mulai timer auto-sleep (5 menit tanpa sentuhan -> tidur)
         resetSleepTimer()
 
-        // 7. Kucing bergerak sendiri sesekali & pengecek pengingat tiap 20 detik
+        // 7. Karakter bergerak sendiri sesekali (pengingat kini lewat alarm sistem)
         scheduleWander()
-        mainHandler.post(reminderRunnable)
-        // 8. Room chat: ambil pesan baru secara berkala (jika sedang di dalam room)
+        // 8. Room chat: cek pesan baru dari semua room secara berkala
         mainHandler.post(roomPollRunnable)
         isRunning = true
+        instance = this
     }
 
     // =====================================================================
@@ -260,13 +284,14 @@ class FloatingPetService : Service() {
      * membatalkan gestur -> kotak tidak muncul / fallback ke tap "Meow").
      */
     @SuppressLint("InflateParams", "ClickableViewAccessibility")
-    private fun openChatInput() {
+    private fun openChatInput(reply: ReplyTarget? = null) {
         if (chatWindowView != null) return
+        replyTarget = reply
 
         val chatView = LayoutInflater.from(this).inflate(R.layout.floating_chat_input, null)
         val editText = chatView.findViewById<EditText>(R.id.chat_input)
         chatView.findViewById<View>(R.id.btn_send).setOnClickListener { sendChat() }
-        val focusTarget = setupChatTabs(chatView, editText)
+        setupChatTabs(chatView, editText, reply)
 
         // Tombol "Kirim" juga bisa dari keyboard (actionSend)
         editText.setOnEditorActionListener { _, actionId, _ ->
@@ -331,8 +356,8 @@ class FloatingPetService : Service() {
         chatWindowView = chatView
         chatEditText = editText
 
-        // Fokuskan kolom yang tepat (pesan, atau nama/kode room) lalu tampilkan keyboard
-        val target = focusTarget()
+        // Fokuskan kolom pesan lalu tampilkan keyboard
+        val target = editText
         target.requestFocus()
         target.post {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
@@ -358,6 +383,7 @@ class FloatingPetService : Service() {
             imm.hideSoftInputFromWindow(editText.windowToken, 0)
         }
         chatEditText = null
+        replyTarget = null
         try {
             windowManager.removeView(view)
         } catch (e: Exception) {
@@ -393,6 +419,7 @@ class FloatingPetService : Service() {
         val offset = bubbleOffset() // dihitung SEBELUM disembunyikan
         if (meowBubble.visibility == View.GONE) return
         meowBubble.visibility = View.GONE
+        roomActions.visibility = View.GONE
         val view = floatingView ?: return
         if (offset <= 0) return
         val maxY = (resources.displayMetrics.heightPixels - (view.height - offset)).coerceAtLeast(0)
@@ -405,7 +432,11 @@ class FloatingPetService : Service() {
     private fun bubbleOffset(): Int {
         if (meowBubble.visibility != View.VISIBLE || meowBubble.height <= 0) return 0
         val margin = (meowBubble.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
-        return meowBubble.height + margin
+        var extra = 0
+        if (roomActions.visibility == View.VISIBLE && roomActions.height > 0) {
+            extra = roomActions.height + ((roomActions.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0)
+        }
+        return meowBubble.height + margin + extra
     }
 
     /**
@@ -484,11 +515,10 @@ class FloatingPetService : Service() {
         val message = chatEditText?.text?.toString()?.trim().orEmpty()
         if (message.isEmpty()) return
 
-        // Mode Room: pesan dikirim ke teman di room, bukan ke AI
-        if (RoomClient.chatMode(this) == "room") {
-            val code = RoomClient.currentRoom(this) ?: return
+        // Mode balas dari gelembung: pesan dikirim ke room asal pesan, bukan ke AI
+        replyTarget?.let { target ->
             closeChatInput()
-            sendRoomMessage(code, message)
+            sendRoomMessage(target.roomId, message)
             return
         }
 
@@ -720,9 +750,7 @@ class FloatingPetService : Service() {
 
         // Tap singkat = efek "Meow" (+ suara kustom bila ada)
         // Tap: kalau ada pesan room yang belum dibaca -> buka room, kalau tidak "Meow!"
-        petImage.setOnClickListener {
-            if (roomUnread > 0 && RoomClient.currentRoom(this) != null) openRoomWindow() else showMeow()
-        }
+        petImage.setOnClickListener { openUnreadRoomOrMeow() }
 
         petImage.setOnTouchListener { view, event ->
             when (event.action) {
@@ -836,13 +864,14 @@ class FloatingPetService : Service() {
      * Tampilkan teks di gelembung di atas karakter (Meow / Zzz / "Sedang berpikir..." /
      * balasan Chat AI). autoHideMs = 0 berarti tampil sampai digantikan pesan berikutnya.
      */
-    private fun showBubble(text: String, autoHideMs: Long) {
+    private fun showBubble(text: CharSequence, autoHideMs: Long) {
         stopWander() // gelembung muncul -> berhenti bergerak agar posisi tidak kacau
         wakeUp()
         applyBubbleStyle(this, meowBubble) // warna gelembung & teks dari menu Efek & Interaksi
         meowBubble.animate().cancel()
         meowBubble.text = text
         meowBubble.visibility = View.VISIBLE
+        roomActions.visibility = View.GONE // tombol Balas hanya untuk pesan room (dipasang oleh pemanggil)
         mainHandler.removeCallbacks(hideBubbleRunnable)
         meowBubble.alpha = 0f
         meowBubble.scaleX = 0.6f
@@ -855,7 +884,10 @@ class FloatingPetService : Service() {
 
     private val hideBubbleRunnable = Runnable {
         meowBubble.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(200)
-            .withEndAction { meowBubble.visibility = View.GONE }
+            .withEndAction {
+                meowBubble.visibility = View.GONE
+                roomActions.visibility = View.GONE
+            }
             .start()
     }
 
@@ -872,6 +904,7 @@ class FloatingPetService : Service() {
         isSleeping = true
         meowBubble.animate().cancel()
         meowBubble.text = sleepText(this)
+        roomActions.visibility = View.GONE
         applyBubbleStyle(this, meowBubble)
         meowBubble.visibility = View.VISIBLE
         meowBubble.alpha = 1f
@@ -889,292 +922,348 @@ class FloatingPetService : Service() {
     }
 
     // =====================================================================
-    // Room chat: tab "Tanya AI | Room", kode ajak, pesan teman, jendela room
+    // Room chat: banyak room, gelembung berlabel room + Balas, jendela room
     // =====================================================================
 
+    /** Ringkasan satu room dari server (kode room TIDAK pernah ada di sini). */
+    private data class RoomInfo(
+        val id: String,
+        val name: String,
+        val owner: Boolean,
+        val online: Int,
+        val members: Int,
+        val unread: Int,
+        val lastId: Long,
+        val lastNick: String,
+        val lastBody: String,
+        val lastMine: Boolean
+    )
+
+    /** Pesan yang sedang dibalas dari gelembung karakter. */
+    private data class ReplyTarget(val roomId: String, val roomName: String, val nick: String, val body: String)
+
+    private enum class RoomMode { LIST, CHAT, ONLINE, SHARE, RENAME, CREATE, JOIN, CONFIRM }
+
     /**
-     * Atur tab Tanya AI / Room di kotak chat. Mengembalikan fungsi yang memilih
-     * kolom mana yang perlu difokuskan (kolom pesan, atau nama/kode room).
+     * Atur tab di kotak chat. Tab "Room" langsung membuka daftar room.
+     * Pada mode balas (dari gelembung), tab disembunyikan dan muncul "Balas ke …".
      */
-    private fun setupChatTabs(view: View, editText: EditText): () -> EditText {
-        val tabAi = view.findViewById<TextView>(R.id.tab_ai)
-        val tabRoom = view.findViewById<TextView>(R.id.tab_room)
-        val tvCode = view.findViewById<TextView>(R.id.tv_room_code)
-        val inputRow = view.findViewById<View>(R.id.input_row)
-        val lobby = view.findViewById<View>(R.id.room_lobby)
-        val etNick = view.findViewById<EditText>(R.id.et_room_nick)
-        val etCode = view.findViewById<EditText>(R.id.et_room_code)
-        val tvError = view.findViewById<TextView>(R.id.tv_room_error)
-        val btnJoin = view.findViewById<TextView>(R.id.btn_room_join)
-        val btnCreate = view.findViewById<TextView>(R.id.btn_room_create)
-        etNick.setText(RoomClient.nick(this))
-
-        fun showError(text: String?) {
-            tvError.text = text.orEmpty()
-            tvError.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
-        }
-
-        fun applyMode(mode: String) {
-            RoomClient.setChatMode(this, mode)
-            val isAi = mode == "ai"
-            tabAi.setBackgroundResource(if (isAi) R.drawable.bg_tab_on else R.drawable.bg_tab_off)
-            tabAi.setTextColor(Color.parseColor(if (isAi) "#0D1117" else "#8B949E"))
-            tabRoom.setBackgroundResource(if (isAi) R.drawable.bg_tab_off else R.drawable.bg_tab_on)
-            tabRoom.setTextColor(Color.parseColor(if (isAi) "#8B949E" else "#0D1117"))
-            val room = RoomClient.currentRoom(this)
-            tvCode.text = if (!isAi && room != null) room else ""
-            val needLobby = !isAi && room == null
-            inputRow.visibility = if (needLobby) View.GONE else View.VISIBLE
-            lobby.visibility = if (needLobby) View.VISIBLE else View.GONE
-            editText.hint = getString(if (isAi) R.string.chat_hint else R.string.room_msg_hint)
-            showError(null)
-        }
-
-        /** Terima kode "YF-7K2Q", "yf7k2q" atau "7K2Q". */
-        fun normalizeCode(raw: String): String {
-            val clean = raw.uppercase().filter { it.isLetterOrDigit() }
-            val body = if (clean.startsWith("YF") && clean.length == 6) clean.drop(2) else clean
-            return "YF-$body"
-        }
-
-        fun afterEnter(json: JSONObject?, nick: String, button: TextView, label: Int) {
-            button.isEnabled = true
-            button.text = getString(label)
-            val code = json?.optString("code").orEmpty()
-            if (code.isNotEmpty()) {
-                enterRoom(code, nick)
-                applyMode("room")
-                editText.requestFocus()
-            } else {
-                showError(RoomClient.errorText(this, json))
+    private fun setupChatTabs(view: View, editText: EditText, reply: ReplyTarget?) {
+        val tabsRow = view.findViewById<View>(R.id.tabs_row)
+        val replyTo = view.findViewById<TextView>(R.id.tv_reply_to)
+        if (reply != null) {
+            tabsRow.visibility = View.GONE
+            replyTo.visibility = View.VISIBLE
+            replyTo.text = SpannableStringBuilder().apply {
+                append(getString(R.string.room_reply_to))
+                val s = length
+                append(reply.roomName)
+                setSpan(ForegroundColorSpan(Color.parseColor("#00E5FF")), s, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(StyleSpan(Typeface.BOLD), s, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append("\n").append(reply.nick).append(": ").append(reply.body.take(80))
             }
+            editText.hint = getString(R.string.room_reply_hint)
+            return
         }
-
-        tabAi.setOnClickListener { applyMode("ai"); editText.requestFocus() }
-        tabRoom.setOnClickListener {
-            applyMode("room")
-            (if (RoomClient.currentRoom(this) == null) etNick else editText).requestFocus()
-        }
-        btnJoin.setOnClickListener {
-            val nick = etNick.text.toString().trim()
-            val code = normalizeCode(etCode.text.toString())
-            when {
-                nick.isEmpty() -> showError(getString(R.string.room_err_nick))
-                !Regex("^YF-[A-Z0-9]{4}$").matches(code) -> showError(getString(R.string.room_err_code_format))
-                else -> {
-                    showError(null)
-                    btnJoin.isEnabled = false
-                    btnJoin.text = getString(R.string.room_wait)
-                    RoomClient.join(this, code, nick) { afterEnter(it, nick, btnJoin, R.string.room_join) }
-                }
-            }
-        }
-        btnCreate.setOnClickListener {
-            val nick = etNick.text.toString().trim()
-            if (nick.isEmpty()) {
-                showError(getString(R.string.room_err_nick))
-            } else {
-                showError(null)
-                btnCreate.isEnabled = false
-                btnCreate.text = getString(R.string.room_wait)
-                RoomClient.create(this, nick) { afterEnter(it, nick, btnCreate, R.string.room_create) }
-            }
-        }
-
-        applyMode(RoomClient.chatMode(this))
-        return {
-            if (RoomClient.chatMode(this) == "room" && RoomClient.currentRoom(this) == null) {
-                if (etNick.text.isNullOrBlank()) etNick else etCode
-            } else {
-                editText
-            }
-        }
-    }
-
-    /** Baru masuk / membuat room: simpan, kosongkan riwayat lama, langsung ambil pesan. */
-    private fun enterRoom(code: String, nick: String) {
-        RoomClient.saveRoom(this, code, nick)
-        resetRoomState()
-        Toast.makeText(this, getString(R.string.room_joined_fmt, code), Toast.LENGTH_SHORT).show()
-        pollRoom()
-    }
-
-    private fun resetRoomState() {
-        roomLastId = 0L
-        roomUnread = 0
-        roomHistoryLoaded = false
-        roomOnlineText = ""
-        roomMessages.clear()
-        updateBadge()
+        view.findViewById<View>(R.id.tab_ai).setOnClickListener { editText.requestFocus() }
+        view.findViewById<View>(R.id.tab_room).setOnClickListener { openRoomWindow(null) }
     }
 
     private val roomPollRunnable = object : Runnable {
         override fun run() {
-            pollRoom()
+            pollRoomList()
+            if (isRoomOpen(openRoomId)) fetchOpenRoom()
             // Lebih sering saat jendela room terbuka
             mainHandler.postDelayed(this, if (roomWindowView != null) ROOM_POLL_OPEN_MS else ROOM_POLL_MS)
         }
     }
 
-    /** Ambil pesan baru dari server (hanya jika sedang di dalam room). */
-    private fun pollRoom() {
-        val code = RoomClient.currentRoom(this) ?: return
-        if (roomPollInFlight) return
-        roomPollInFlight = true
-        RoomClient.fetch(this, code, roomLastId) { json ->
-            roomPollInFlight = false
-            if (floatingView == null || code != RoomClient.currentRoom(this)) return@fetch
-            if (json == null) return@fetch // jaringan putus: coba lagi di putaran berikutnya
-            when {
-                json.optString("error") == "not_member" -> handleRoomGone()
-                json.has("error") -> Unit
-                else -> onRoomData(json)
-            }
-        }
-    }
+    /** true bila isi room ini sedang dibuka di jendela room (pesannya tidak perlu gelembung). */
+    private fun isRoomOpen(roomId: String?): Boolean =
+        roomId != null && roomWindowView != null && openRoomId == roomId &&
+            roomMode != RoomMode.LIST && roomMode != RoomMode.CREATE && roomMode != RoomMode.JOIN
 
-    private fun onRoomData(json: JSONObject) {
-        val arr = json.optJSONArray("messages") ?: JSONArray()
-        roomOnlineText = getString(R.string.room_online_fmt, json.optInt("online"), json.optInt("members"))
-        val firstLoad = !roomHistoryLoaded
-        roomHistoryLoaded = true
-        var latestFromOthers: JSONObject? = null
-        var newCount = 0
-        for (i in 0 until arr.length()) {
-            val m = arr.getJSONObject(i)
-            val id = m.optLong("id")
-            if (id <= roomLastId) continue
-            roomLastId = id
-            roomMessages.add(m)
-            // Riwayat lama saat pertama masuk tidak dihitung sebagai pesan baru
-            if (!firstLoad && !m.optBoolean("mine")) {
-                newCount++
-                latestFromOthers = m
+    /** Ambil daftar semua room milik / yang diikuti HP ini + pesan terakhir tiap room. */
+    private fun pollRoomList() {
+        if (roomListInFlight) return
+        roomListInFlight = true
+        RoomClient.list(this) { json ->
+            roomListInFlight = false
+            if (floatingView == null) return@list
+            val arr = json?.optJSONArray("rooms") ?: return@list
+            val list = (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                RoomInfo(
+                    id = o.optString("id"),
+                    name = o.optString("name"),
+                    owner = o.optBoolean("owner"),
+                    online = o.optInt("online"),
+                    members = o.optInt("members"),
+                    unread = if (isRoomOpen(o.optString("id"))) 0 else o.optInt("unread"),
+                    lastId = o.optLong("last_id", 0L),
+                    lastNick = o.optString("last_nick").takeUnless { o.isNull("last_nick") }.orEmpty(),
+                    lastBody = o.optString("last_body").takeUnless { o.isNull("last_body") }.orEmpty(),
+                    lastMine = o.optBoolean("last_mine")
+                )
             }
-        }
-        while (roomMessages.size > ROOM_MAX_KEEP) roomMessages.removeAt(0)
-
-        if (roomWindowView != null) {
-            renderRoomMessages()
-            updateRoomHeader()
-        } else if (newCount > 0 && latestFromOthers != null) {
-            roomUnread += newCount
+            val firstLoad = !roomsLoaded
+            roomsLoaded = true
+            // Pesan baru dari orang lain (bukan room yang sedang dibuka) -> gelembung
+            var newest: RoomInfo? = null
+            list.forEach { r ->
+                val prev = roomKnownLast[r.id]
+                if (!firstLoad && prev != null && r.lastId > prev && !r.lastMine && !isRoomOpen(r.id) && newest == null) {
+                    newest = r
+                }
+                roomKnownLast[r.id] = maxOf(prev ?: 0L, r.lastId)
+            }
+            roomKnownLast.keys.retainAll(list.map { it.id }.toSet())
+            // Room yang sedang dibuka sudah dihapus pemiliknya / kita dikeluarkan
+            val open = openRoomId
+            if (open != null && list.none { it.id == open } && roomMode != RoomMode.CREATE && roomMode != RoomMode.JOIN) {
+                rooms = list
+                handleRoomGone(open)
+                return@list
+            }
+            rooms = list
             updateBadge()
-            vibrate()
-            if (chatWindowView == null) {
-                val body = latestFromOthers.optString("body").let { if (it.length > 80) it.take(80) + "…" else it }
-                showBubble(getString(R.string.room_bubble_fmt, latestFromOthers.optString("nick"), body), ROOM_BUBBLE_MS)
-            }
+            if (roomWindowView != null && roomMode == RoomMode.LIST) renderRoomWindow()
+            newest?.let { showRoomBubble(it) }
         }
     }
 
-    /** Room sudah tidak ada (dihapus karena 7 hari tidak aktif / kita bukan anggota lagi). */
-    private fun handleRoomGone() {
-        RoomClient.saveRoom(this, null)
-        RoomClient.setChatMode(this, "ai")
-        resetRoomState()
-        closeRoomWindow()
-        showBubble(getString(R.string.room_err_not_member), ERROR_BUBBLE_MS)
+    /** Gelembung karakter: label nama room + "Nama: pesan" + tombol Balas / Buka room. */
+    private fun showRoomBubble(r: RoomInfo) {
+        updateBadge()
+        vibrate()
+        if (chatWindowView != null) return // sedang mengetik: cukup angka merah + getar
+        val target = ReplyTarget(r.id, r.name, r.lastNick, r.lastBody)
+        bubbleTarget = target
+        val others = rooms.count { it.id != r.id && it.unread > 0 }
+        val text = SpannableStringBuilder().apply {
+            append(r.name)
+            setSpan(ForegroundColorSpan(Color.parseColor("#00E5FF")), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append("\n")
+            val s = length
+            append(r.lastNick).append(": ")
+            setSpan(StyleSpan(Typeface.BOLD), s, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(r.lastBody.let { if (it.length > 80) it.take(80) + "…" else it })
+            if (others > 0) append("\n").append(getString(R.string.room_bubble_others_fmt, others))
+        }
+        showBubble(text, ROOM_BUBBLE_MS)
+        roomActions.visibility = View.VISIBLE
+    }
+
+    /** Tombol "Balas" di gelembung: buka kotak kecil untuk membalas langsung ke room itu. */
+    private fun replyFromBubble() {
+        val target = bubbleTarget ?: return
+        markRoomSeen(target.roomId)
+        mainHandler.removeCallbacks(hideBubbleRunnable)
+        hideBubbleKeepingPosition()
+        openChatInput(target)
+    }
+
+    /** Anggap pesan terakhir room ini sudah dilihat (angka merah berkurang). */
+    private fun markRoomSeen(roomId: String) {
+        roomKnownLast[roomId]?.let { RoomClient.markRead(this, roomId, it) }
+        rooms = rooms.map { if (it.id == roomId) it.copy(unread = 0) else it }
+        updateBadge()
     }
 
     private fun updateBadge() {
         if (!::petBadge.isInitialized) return
-        petBadge.text = if (roomUnread > 9) "9+" else roomUnread.toString()
-        petBadge.visibility = if (roomUnread > 0) View.VISIBLE else View.GONE
+        val total = rooms.sumOf { if (isRoomOpen(it.id)) 0 else it.unread }
+        petBadge.text = if (total > 9) "9+" else total.toString()
+        petBadge.visibility = if (total > 0) View.VISIBLE else View.GONE
     }
 
-    private fun sendRoomMessage(code: String, text: String, onSent: (() -> Unit)? = null) {
-        RoomClient.send(this, code, text) { json ->
+    /** Ketuk karakter: 1 room ada pesan baru -> buka room itu; beberapa room -> daftar room. */
+    private fun openUnreadRoomOrMeow() {
+        val unread = rooms.filter { it.unread > 0 }
+        when {
+            unread.size == 1 -> openRoomWindow(unread[0].id)
+            unread.size > 1 -> openRoomWindow(null)
+            else -> showMeow()
+        }
+    }
+
+    private fun sendRoomMessage(roomId: String, text: String, onSent: (() -> Unit)? = null) {
+        val roomName = rooms.firstOrNull { it.id == roomId }?.name ?: openRoomName
+        RoomClient.send(this, roomId, text) { json ->
             if (floatingView == null) return@send
-            if (json?.has("id") == true) {
-                onSent?.invoke()
-                if (roomWindowView == null) {
-                    showBubble(getString(R.string.room_sent_fmt, text.take(60)), ROOM_SENT_BUBBLE_MS)
+            val err = json?.optString("error").orEmpty()
+            when {
+                json?.has("id") == true -> {
+                    onSent?.invoke()
+                    if (!isRoomOpen(roomId)) {
+                        showBubble(getString(R.string.room_sent_fmt, roomName), ROOM_SENT_BUBBLE_MS)
+                    } else {
+                        fetchOpenRoom()
+                    }
                 }
-                pollRoom()
-            } else if (json?.optString("error") == "not_member") {
-                handleRoomGone()
-            } else {
-                showBubble(RoomClient.errorText(this, json), ERROR_BUBBLE_MS)
+                err == "not_member" || err == "room_gone" -> handleRoomGone(roomId)
+                else -> roomToast(RoomClient.errorText(this, json))
             }
         }
     }
 
-    /** Jendela room melayang: riwayat pesan + kolom kirim + Bagikan / Kecilkan / Keluar. */
-    @SuppressLint("InflateParams")
-    private fun openRoomWindow() {
-        val code = RoomClient.currentRoom(this) ?: return
-        closeChatInput()
-        if (roomWindowView != null) return
-        roomUnread = 0
+    private fun roomToast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    /** Room dihapus pemilik / kita bukan anggota lagi: hapus dari daftar. */
+    private fun handleRoomGone(roomId: String, message: String = getString(R.string.room_err_not_member)) {
+        RoomClient.forgetRoom(this, roomId)
+        roomKnownLast.remove(roomId)
+        rooms = rooms.filterNot { it.id == roomId }
+        if (bubbleTarget?.roomId == roomId) bubbleTarget = null
+        if (openRoomId == roomId) {
+            openRoomId = null
+            if (roomWindowView != null) showRoomMode(RoomMode.LIST)
+        }
         updateBadge()
+        roomToast(message)
+    }
+
+    // ---------------- Jendela room ----------------
+
+    /** Buka jendela room. roomId = null -> daftar room, selain itu langsung isi room tersebut. */
+    @SuppressLint("InflateParams", "ClickableViewAccessibility")
+    private fun openRoomWindow(roomId: String?) {
+        closeChatInput()
         mainHandler.removeCallbacks(hideBubbleRunnable)
         hideBubbleKeepingPosition()
-        roomLeaveArmed = false
+        if (roomWindowView == null) {
+            val view = LayoutInflater.from(this).inflate(R.layout.floating_room_window, null)
+            val et = view.findViewById<EditText>(R.id.et_room_msg)
+            fun send() {
+                val id = openRoomId ?: return
+                val text = et.text.toString().trim()
+                if (text.isEmpty()) return
+                sendRoomMessage(id, text) { et.setText("") }
+            }
+            view.findViewById<View>(R.id.btn_room_send).setOnClickListener { send() }
+            et.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEND) { send(); true } else false
+            }
+            val backKey = View.OnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_UP && keyCode == KeyEvent.KEYCODE_BACK) { roomBack(); true }
+                else keyCode == KeyEvent.KEYCODE_BACK
+            }
+            et.setOnKeyListener(backKey)
+            view.setOnKeyListener(backKey)
+            view.findViewById<View>(R.id.btn_room_back).setOnClickListener { roomBack() }
+            view.findViewById<View>(R.id.btn_room_min).setOnClickListener { closeRoomWindow() }
+            view.findViewById<View>(R.id.btn_room_menu).setOnClickListener {
+                roomMenuOpen = !roomMenuOpen
+                renderRoomMenu()
+            }
+            view.findViewById<View>(R.id.tv_room_online).setOnClickListener {
+                if (roomMode == RoomMode.CHAT) showRoomMode(RoomMode.ONLINE)
+            }
 
-        val view = LayoutInflater.from(this).inflate(R.layout.floating_room_window, null)
-        view.findViewById<TextView>(R.id.tv_room_title).text = getString(R.string.room_title_fmt, code)
-        val et = view.findViewById<EditText>(R.id.et_room_msg)
+            val dm = resources.displayMetrics
+            val margin = (12 * dm.density).roundToInt()
+            val params = WindowManager.LayoutParams(
+                dm.widthPixels - margin * 2,
+                (dm.heightPixels * 0.66f).roundToInt(),
+                overlayType(),
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.CENTER
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            }
+            windowManager.addView(view, params)
+            roomWindowView = view
+            view.requestFocus()
+        }
+        if (roomId != null) enterRoom(roomId) else showRoomMode(RoomMode.LIST)
+        pollRoomList()
+    }
 
-        fun send() {
-            val text = et.text.toString().trim()
-            if (text.isEmpty()) return
-            sendRoomMessage(code, text) { et.setText("") }
+    private fun overlayType(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+    } else {
+        @Suppress("DEPRECATION")
+        WindowManager.LayoutParams.TYPE_PHONE
+    }
+
+    /** Pilih room yang sedang dikelola/dibuka (riwayat lama dikosongkan bila ganti room). */
+    private fun selectRoom(roomId: String) {
+        val info = rooms.firstOrNull { it.id == roomId }
+        if (openRoomId != roomId) {
+            openRoomId = roomId
+            openMessages.clear()
+            openLastId = 0L
+            openHistoryLoaded = false
+            openPeople = JSONArray()
+            openOnline = info?.online ?: 0
+            openMembers = info?.members ?: 0
         }
-        view.findViewById<View>(R.id.btn_room_send).setOnClickListener { send() }
-        et.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEND) { send(); true } else false
-        }
-        et.setOnKeyListener { _, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_BACK) {
-                closeRoomWindow(); true
-            } else false
-        }
-        view.findViewById<View>(R.id.btn_room_min).setOnClickListener { closeRoomWindow() }
-        view.findViewById<View>(R.id.btn_room_share).setOnClickListener { shareRoomCode(code) }
-        val btnLeave = view.findViewById<TextView>(R.id.btn_room_leave)
-        btnLeave.setOnClickListener {
-            // Ketuk 2x untuk keluar (mencegah tidak sengaja)
-            if (!roomLeaveArmed) {
-                roomLeaveArmed = true
-                btnLeave.text = getString(R.string.room_leave_confirm)
-                mainHandler.postDelayed({
-                    roomLeaveArmed = false
-                    btnLeave.text = getString(R.string.room_leave)
-                }, 3000)
-            } else {
-                leaveRoom()
+        openRoomName = info?.name ?: openRoomName
+        openRoomOwner = info?.owner ?: openRoomOwner
+    }
+
+    /** Masuk ke isi satu room. */
+    private fun enterRoom(roomId: String) {
+        selectRoom(roomId)
+        markRoomSeen(roomId)
+        showRoomMode(RoomMode.CHAT)
+        fetchOpenRoom()
+    }
+
+    /** Ambil pesan baru + daftar anggota (siapa online) untuk room yang sedang dibuka. */
+    private fun fetchOpenRoom() {
+        val id = openRoomId ?: return
+        if (roomFetchInFlight == id) return
+        roomFetchInFlight = id
+        RoomClient.fetch(this, id, openLastId) { json ->
+            if (roomFetchInFlight == id) roomFetchInFlight = null
+            if (floatingView == null || id != openRoomId || json == null) return@fetch
+            val err = json.optString("error")
+            if (err == "not_member" || err == "room_gone") { handleRoomGone(id); return@fetch }
+            if (json.has("error")) return@fetch
+
+            openRoomName = json.optString("name", openRoomName)
+            openRoomOwner = json.optBoolean("owner")
+            openPeople = json.optJSONArray("people") ?: JSONArray()
+            openOnline = json.optInt("online")
+            openMembers = json.optInt("members")
+            val arr = json.optJSONArray("messages") ?: JSONArray()
+            var added = 0
+            for (i in 0 until arr.length()) {
+                val m = arr.getJSONObject(i)
+                val mid = m.optLong("id")
+                if (mid <= openLastId) continue
+                openLastId = mid
+                openMessages.add(m)
+                added++
+            }
+            while (openMessages.size > ROOM_MAX_KEEP) openMessages.removeAt(0)
+            val firstLoad = !openHistoryLoaded
+            openHistoryLoaded = true
+            if (openLastId > 0) {
+                RoomClient.markRead(this, id, openLastId)
+                roomKnownLast[id] = maxOf(roomKnownLast[id] ?: 0L, openLastId)
+            }
+            if (roomWindowView == null) return@fetch
+            when (roomMode) {
+                RoomMode.CHAT -> {
+                    updateRoomHeader()
+                    if (added > 0 || firstLoad) renderRoomBody()
+                }
+                RoomMode.ONLINE -> { updateRoomHeader(); renderRoomBody() }
+                else -> Unit
             }
         }
-
-        val dm = resources.displayMetrics
-        val margin = (14 * dm.density).roundToInt()
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-        val params = WindowManager.LayoutParams(
-            dm.widthPixels - margin * 2,
-            (dm.heightPixels * 0.62f).roundToInt(),
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.CENTER
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-        }
-        windowManager.addView(view, params)
-        roomWindowView = view
-        renderRoomMessages()
-        updateRoomHeader()
-        pollRoom()
     }
 
     private fun closeRoomWindow() {
         val view = roomWindowView ?: return
+        mainHandler.removeCallbacks(clearShareRunnable)
+        shareCodeShown = null
         roomWindowView = null
+        roomMenuOpen = false
         view.findViewById<EditText>(R.id.et_room_msg)?.let {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0)
         }
@@ -1183,34 +1272,302 @@ class FloatingPetService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Jendela room sudah tidak terpasang", e)
         }
+        updateBadge()
+    }
+
+    /** Tombol kembali (‹ atau tombol back HP). */
+    private fun roomBack() {
+        when (roomMode) {
+            RoomMode.LIST -> closeRoomWindow()
+            RoomMode.CHAT, RoomMode.CREATE, RoomMode.JOIN -> showRoomMode(RoomMode.LIST)
+            RoomMode.CONFIRM -> showRoomMode(confirmReturnMode)
+            else -> showRoomMode(RoomMode.CHAT)
+        }
+    }
+
+    private fun showRoomMode(mode: RoomMode) {
+        if (roomMode == RoomMode.SHARE && mode != RoomMode.SHARE) {
+            // Kode hanya boleh terlihat di layar Bagikan: begitu ditinggal, dihapus dari memori
+            shareCodeShown = null
+            mainHandler.removeCallbacks(clearShareRunnable)
+        }
+        roomMode = mode
+        roomMenuOpen = false
+        renderRoomWindow()
+    }
+
+    private fun renderRoomWindow() {
+        val view = roomWindowView ?: return
+        val back = view.findViewById<View>(R.id.btn_room_back)
+        val menu = view.findViewById<View>(R.id.btn_room_menu)
+        val input = view.findViewById<View>(R.id.room_input_row)
+        back.visibility = if (roomMode == RoomMode.LIST) View.INVISIBLE else View.VISIBLE
+        menu.visibility = if (roomMode == RoomMode.CHAT) View.VISIBLE else View.GONE
+        input.visibility = if (roomMode == RoomMode.CHAT) View.VISIBLE else View.GONE
+        if (roomMode != RoomMode.CHAT) {
+            view.findViewById<EditText>(R.id.et_room_msg)?.let {
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0)
+            }
+        }
+        updateRoomHeader()
+        renderRoomMenu()
+        renderRoomBody()
     }
 
     private fun updateRoomHeader() {
-        roomWindowView?.findViewById<TextView>(R.id.tv_room_online)?.text = roomOnlineText
+        val view = roomWindowView ?: return
+        val title = view.findViewById<TextView>(R.id.tv_room_title)
+        val sub = view.findViewById<TextView>(R.id.tv_room_online)
+        when (roomMode) {
+            RoomMode.LIST -> {
+                title.text = getString(R.string.room_list_title)
+                sub.text = getString(R.string.room_list_sub)
+            }
+            RoomMode.CHAT -> {
+                title.text = openRoomName
+                sub.text = getString(R.string.room_online_tap_fmt, openOnline)
+            }
+            RoomMode.ONLINE -> {
+                title.text = getString(R.string.room_members_title_fmt, openRoomName)
+                sub.text = getString(R.string.room_online_of_fmt, openOnline, openMembers)
+            }
+            RoomMode.CREATE -> { title.text = getString(R.string.room_create); sub.text = "" }
+            RoomMode.JOIN -> { title.text = getString(R.string.room_join_title); sub.text = "" }
+            else -> { title.text = openRoomName; sub.text = "" }
+        }
     }
 
-    /** Gambar ulang daftar pesan (maks ROOM_MAX_KEEP), lalu gulir ke bawah. */
-    private fun renderRoomMessages() {
+    /** Baris menu ⋮ di isi room. Pemilik: kelola room. Anggota: keluar. */
+    private fun renderRoomMenu() {
         val view = roomWindowView ?: return
-        val list = view.findViewById<LinearLayout>(R.id.room_messages)
-        list.removeAllViews()
-        val dp = resources.displayMetrics.density
-        if (roomMessages.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = getString(R.string.room_empty_fmt, RoomClient.currentRoom(this@FloatingPetService).orEmpty())
-                setTextColor(Color.parseColor("#8B949E"))
-                textSize = 12f
-                gravity = Gravity.CENTER
-                setPadding(0, (24 * dp).toInt(), 0, 0)
-            })
+        val scroll = view.findViewById<View>(R.id.room_menu_scroll)
+        val bar = view.findViewById<LinearLayout>(R.id.room_menu_bar)
+        bar.removeAllViews()
+        if (!roomMenuOpen || roomMode != RoomMode.CHAT) { scroll.visibility = View.GONE; return }
+        scroll.visibility = View.VISIBLE
+        fun item(label: Int, danger: Boolean = false, onClick: () -> Unit) {
+            bar.addView(smallButton(getString(label), danger, onClick), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(6) })
         }
-        roomMessages.forEach { m ->
+        item(R.string.room_share_code) { requestShareCode() }
+        item(R.string.room_members) { showRoomMode(RoomMode.ONLINE) }
+        if (openRoomOwner) {
+            item(R.string.room_rename) { showRoomMode(RoomMode.RENAME) }
+            item(R.string.room_rotate) {
+                confirmRoom(getString(R.string.room_rotate_q), getString(R.string.room_rotate_msg), getString(R.string.room_rotate_do), false) {
+                    val id = openRoomId ?: return@confirmRoom
+                    RoomClient.rotateCode(this, id) { json ->
+                        if (json?.optBoolean("ok") == true) roomToast(getString(R.string.room_rotated))
+                        else roomToast(RoomClient.errorText(this, json))
+                        if (roomWindowView != null && openRoomId == id) showRoomMode(RoomMode.CHAT)
+                    }
+                }
+            }
+            item(R.string.room_delete, danger = true) { confirmDeleteRoom(openRoomId, openRoomName) }
+        } else {
+            item(R.string.room_leave_room, danger = true) { confirmLeaveRoom(openRoomId, openRoomName) }
+        }
+    }
+
+    private fun confirmDeleteRoom(roomId: String?, name: String) {
+        roomId ?: return
+        selectRoom(roomId)
+        openRoomName = name
+        confirmRoom(
+            getString(R.string.room_delete_q_fmt, name),
+            getString(R.string.room_delete_msg), getString(R.string.room_delete_do), true
+        ) {
+            RoomClient.delete(this, roomId) { json ->
+                if (json?.optBoolean("ok") == true) handleRoomGone(roomId, getString(R.string.room_deleted))
+                else { roomToast(RoomClient.errorText(this, json)); if (roomWindowView != null) showRoomMode(confirmReturnMode) }
+            }
+        }
+    }
+
+    private fun confirmLeaveRoom(roomId: String?, name: String) {
+        roomId ?: return
+        selectRoom(roomId)
+        openRoomName = name
+        confirmRoom(
+            getString(R.string.room_leave_q_fmt, name),
+            getString(R.string.room_leave_msg), getString(R.string.room_leave_room), true
+        ) {
+            RoomClient.leave(this, roomId) { json ->
+                if (json?.optBoolean("ok") == true) handleRoomGone(roomId, getString(R.string.room_left))
+                else { roomToast(RoomClient.errorText(this, json)); if (roomWindowView != null) showRoomMode(confirmReturnMode) }
+            }
+        }
+    }
+
+    private fun confirmRoom(title: String, message: String, action: String, danger: Boolean, onYes: () -> Unit) {
+        confirmTitle = title
+        confirmMessage = message
+        confirmAction = action
+        confirmDanger = danger
+        confirmOnYes = onYes
+        confirmReturnMode = roomMode
+        showRoomMode(RoomMode.CONFIRM)
+    }
+
+    /** Minta kode asli dari server (hanya untuk anggota), lalu tampilkan di layar Bagikan. */
+    private fun requestShareCode(roomId: String? = openRoomId) {
+        val id = roomId ?: return
+        RoomClient.shareCode(this, id) { json ->
+            val code = json?.optString("code").orEmpty()
+            if (code.isEmpty()) { roomToast(RoomClient.errorText(this, json)); return@shareCode }
+            if (roomWindowView == null) return@shareCode
+            selectRoom(id)
+            shareCodeShown = code
+            showRoomMode(RoomMode.SHARE)
+            mainHandler.removeCallbacks(clearShareRunnable)
+            mainHandler.postDelayed(clearShareRunnable, SHARE_VISIBLE_MS)
+        }
+    }
+
+    private val clearShareRunnable = Runnable {
+        if (roomMode == RoomMode.SHARE) showRoomMode(RoomMode.CHAT)
+        shareCodeShown = null
+    }
+
+    /** Gambar isi tengah jendela room sesuai tampilan yang aktif. */
+    private fun renderRoomBody() {
+        val view = roomWindowView ?: return
+        val body = view.findViewById<LinearLayout>(R.id.room_body)
+        body.removeAllViews()
+        when (roomMode) {
+            RoomMode.LIST -> renderRoomList(body)
+            RoomMode.CHAT -> renderRoomMessages(body)
+            RoomMode.ONLINE -> renderRoomPeople(body)
+            RoomMode.SHARE -> renderShare(body)
+            RoomMode.RENAME -> renderRename(body)
+            RoomMode.CREATE -> renderCreateOrJoin(body, create = true)
+            RoomMode.JOIN -> renderCreateOrJoin(body, create = false)
+            RoomMode.CONFIRM -> renderConfirm(body)
+        }
+        val sv = view.findViewById<ScrollView>(R.id.sv_room)
+        sv.post { if (roomMode == RoomMode.CHAT) sv.fullScroll(View.FOCUS_DOWN) else sv.scrollTo(0, 0) }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
+
+    private fun label(text: CharSequence, size: Float = 13f, color: String = "#FFFFFF", bold: Boolean = false) =
+        TextView(this).apply {
+            this.text = text
+            textSize = size
+            setTextColor(Color.parseColor(color))
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
+
+    private fun smallButton(text: String, danger: Boolean = false, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        textSize = 12f
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        setBackgroundResource(if (danger) R.drawable.bg_small_btn_danger else R.drawable.bg_small_btn)
+        setPadding(dp(12), dp(7), dp(12), dp(7))
+        setOnClickListener { onClick() }
+    }
+
+    private fun primaryButton(text: String, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        textSize = 14f
+        gravity = Gravity.CENTER
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.parseColor("#0D1117"))
+        setBackgroundResource(R.drawable.bg_tab_on)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        setOnClickListener { onClick() }
+    }
+
+    private fun field(hint: Int, value: String, maxLen: Int, caps: Int) = EditText(this).apply {
+        setText(value)
+        this.hint = getString(hint)
+        setHintTextColor(Color.parseColor("#6E7681"))
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        setBackgroundResource(R.drawable.bg_room_field)
+        setPadding(dp(10), dp(9), dp(10), dp(9))
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or caps
+        filters = arrayOf(android.text.InputFilter.LengthFilter(maxLen))
+        setSingleLine(true)
+    }
+
+    private fun LinearLayout.addWithTop(v: View, top: Int, weight: Boolean = false) {
+        addView(v, LinearLayout.LayoutParams(
+            if (weight) 0 else ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, if (weight) 1f else 0f
+        ).apply { topMargin = dp(top) })
+    }
+
+    /** Daftar room: kartu per room (kode selalu tersamar) + Buka / Bagikan / Hapus atau Keluar. */
+    private fun renderRoomList(body: LinearLayout) {
+        if (rooms.isEmpty()) {
+            body.addWithTop(label(getString(R.string.room_list_empty), 13f, "#8B949E").apply {
+                gravity = Gravity.CENTER
+            }, 18)
+        }
+        rooms.forEach { r ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_room_field)
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                setOnClickListener { enterRoom(r.id) }
+            }
+            val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            top.addView(label(r.name, 14f, bold = true).apply { maxLines = 1 },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (r.unread > 0) {
+                top.addView(label(if (r.unread > 99) "99+" else r.unread.toString(), 11f, bold = true).apply {
+                    setBackgroundResource(R.drawable.bg_badge)
+                    setPadding(dp(7), dp(1), dp(7), dp(1))
+                })
+            }
+            top.addView(label(getString(if (r.owner) R.string.room_badge_owner else R.string.room_badge_member), 11f,
+                if (r.owner) "#00E5FF" else "#8B949E").apply { setPadding(dp(8), 0, 0, 0) })
+            card.addView(top)
+            card.addView(label(getString(R.string.room_card_meta_fmt, r.online, r.members), 12f, "#8B949E"))
+            if (r.lastBody.isNotEmpty()) {
+                val who = if (r.lastMine) getString(R.string.room_you) else r.lastNick
+                card.addView(label("$who: ${r.lastBody}", 12f, "#C9D1D9").apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }
+            val actions = LinearLayout(this).apply { setPadding(0, dp(7), 0, 0) }
+            actions.addView(smallButton(getString(R.string.room_open)) { enterRoom(r.id) })
+            actions.addView(smallButton(getString(R.string.room_share)) { requestShareCode(r.id) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+            actions.addView(
+                if (r.owner) smallButton(getString(R.string.room_delete_short), true) { confirmDeleteRoom(r.id, r.name) }
+                else smallButton(getString(R.string.room_leave), true) { confirmLeaveRoom(r.id, r.name) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) }
+            )
+            card.addView(actions)
+            body.addWithTop(card, 8)
+        }
+        val row = LinearLayout(this)
+        row.addWithTop(primaryButton(getString(R.string.room_create_plus)) { showRoomMode(RoomMode.CREATE) }, 0, weight = true)
+        row.addView(smallButton(getString(R.string.room_join_code)) { showRoomMode(RoomMode.JOIN) }.apply {
+            textSize = 14f
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+        body.addWithTop(row, 14)
+    }
+
+    /** Isi room: pesan teman (kiri, dengan nama) & pesan sendiri (kanan). */
+    private fun renderRoomMessages(list: LinearLayout) {
+        if (openMessages.isEmpty()) {
+            list.addWithTop(label(
+                getString(if (openHistoryLoaded) R.string.room_empty else R.string.room_loading), 12f, "#8B949E"
+            ).apply { gravity = Gravity.CENTER }, 24)
+        }
+        openMessages.forEach { m ->
             val mine = m.optBoolean("mine")
             val tv = TextView(this).apply {
                 textSize = 13f
                 setTextColor(Color.WHITE)
                 setBackgroundResource(if (mine) R.drawable.bg_msg_me else R.drawable.bg_msg_other)
-                setPadding((10 * dp).toInt(), (7 * dp).toInt(), (10 * dp).toInt(), (7 * dp).toInt())
+                setPadding(dp(10), dp(7), dp(10), dp(7))
                 maxWidth = (resources.displayMetrics.widthPixels * 0.62f).toInt()
                 text = if (mine) {
                     m.optString("body")
@@ -1219,7 +1576,7 @@ class FloatingPetService : Service() {
                     SpannableStringBuilder().apply {
                         append(nick)
                         setSpan(StyleSpan(Typeface.BOLD), 0, nick.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        setSpan(ForegroundColorSpan(Color.parseColor("#CECBF6")), 0, nick.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        setSpan(ForegroundColorSpan(Color.parseColor("#39FF88")), 0, nick.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                         append("\n").append(m.optString("body"))
                     }
                 }
@@ -1228,36 +1585,166 @@ class FloatingPetService : Service() {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
                 gravity = if (mine) Gravity.END else Gravity.START
-                topMargin = (6 * dp).toInt()
+                topMargin = dp(6)
             })
         }
-        view.findViewById<ScrollView>(R.id.sv_room).let { sv -> sv.post { sv.fullScroll(View.FOCUS_DOWN) } }
     }
 
-    /** Salin kode ke clipboard lalu buka menu Bagikan (WA, dll). */
-    private fun shareRoomCode(code: String) {
-        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-            .setPrimaryClip(ClipData.newPlainText("Kode room", code))
-        Toast.makeText(this, getString(R.string.room_code_copied, code), Toast.LENGTH_SHORT).show()
-        closeRoomWindow() // supaya menu Bagikan tidak tertutup jendela room
-        val send = Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, getString(R.string.room_share_text, code))
-        try {
-            startActivity(Intent.createChooser(send, getString(R.string.room_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            Log.w(TAG, "Tidak bisa membuka menu bagikan", e)
+    /** Daftar anggota: Online (titik hijau) dulu, lalu Offline dengan "terakhir dilihat". */
+    private fun renderRoomPeople(body: LinearLayout) {
+        val people = (0 until openPeople.length()).map { openPeople.getJSONObject(it) }
+        if (people.isEmpty()) {
+            body.addWithTop(label(getString(R.string.room_loading), 12f, "#8B949E"), 12)
+            return
+        }
+        listOf(true, false).forEach { online ->
+            val group = people.filter { it.optBoolean("online") == online }
+            if (group.isEmpty()) return@forEach
+            body.addWithTop(label(getString(if (online) R.string.room_online_group else R.string.room_offline_group), 12f, "#8B949E"), 10)
+            group.forEach { p ->
+                val row = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(7), 0, dp(7))
+                }
+                row.addView(View(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor(if (online) "#39FF88" else "#484F58"))
+                    }
+                }, LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(10) })
+                val name = SpannableStringBuilder(p.optString("nick"))
+                if (p.optBoolean("me")) name.append("  ").append(getString(R.string.room_you_tag))
+                if (p.optBoolean("owner")) name.append("  ").append(getString(R.string.room_owner_tag))
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                col.addView(label(name, 14f, if (online) "#FFFFFF" else "#8B949E"))
+                if (!online) col.addView(label(seenAgo(p.optLong("seen_ago")), 11f, "#6E7681"))
+                row.addView(col)
+                body.addView(row)
+            }
         }
     }
 
-    private fun leaveRoom() {
-        val code = RoomClient.currentRoom(this) ?: return
-        RoomClient.leave(this, code) { }
-        RoomClient.saveRoom(this, null)
-        RoomClient.setChatMode(this, "ai")
-        resetRoomState()
-        closeRoomWindow()
-        showBubble(getString(R.string.room_left), ROOM_SENT_BUBBLE_MS)
+    private fun seenAgo(seconds: Long): String = when {
+        seconds < 60 -> getString(R.string.room_seen_now)
+        seconds < 3600 -> getString(R.string.room_seen_min_fmt, seconds / 60)
+        seconds < 86400 -> getString(R.string.room_seen_hour_fmt, seconds / 3600)
+        else -> getString(R.string.room_seen_day_fmt, seconds / 86400)
+    }
+
+    /** Layar Bagikan: satu-satunya tempat kode asli terlihat, tertutup otomatis 30 detik. */
+    private fun renderShare(body: LinearLayout) {
+        val code = shareCodeShown
+        if (code == null) { showRoomMode(RoomMode.CHAT); return }
+        body.addWithTop(label(getString(R.string.room_share_desc), 12f, "#8B949E"), 4)
+        body.addWithTop(label(code, 24f, "#00E5FF", bold = true).apply {
+            gravity = Gravity.CENTER
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_room_field)
+            setPadding(dp(8), dp(14), dp(8), dp(14))
+            setTextIsSelectable(false)
+        }, 12)
+        val row = LinearLayout(this)
+        row.addWithTop(smallButton(getString(R.string.room_copy)) {
+            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                .setPrimaryClip(ClipData.newPlainText(getString(R.string.room_code_label), code))
+            roomToast(getString(R.string.room_code_copied))
+        }.apply { textSize = 14f; setPadding(dp(12), dp(10), dp(12), dp(10)) }, 0, weight = true)
+        row.addView(primaryButton(getString(R.string.room_send_code)) {
+            val name = openRoomName
+            closeRoomWindow() // supaya menu Bagikan (WA, dll) tidak tertutup jendela room
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, getString(R.string.room_share_text, name, code))
+            try {
+                startActivity(Intent.createChooser(send, getString(R.string.room_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                Log.w(TAG, "Tidak bisa membuka menu bagikan", e)
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+        body.addWithTop(row, 12)
+        body.addWithTop(label(getString(R.string.room_share_autoclose), 11f, "#6E7681").apply { gravity = Gravity.CENTER }, 12)
+    }
+
+    private fun renderRename(body: LinearLayout) {
+        val et = field(R.string.room_name_hint, openRoomName, 30, android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        body.addWithTop(label(getString(R.string.room_rename), 12f, "#8B949E"), 4)
+        body.addWithTop(et, 6)
+        body.addWithTop(primaryButton(getString(R.string.reminder_save)) {
+            val id = openRoomId ?: return@primaryButton
+            val name = et.text.toString().trim()
+            if (name.isEmpty()) { et.error = getString(R.string.room_err_name); return@primaryButton }
+            RoomClient.rename(this, id, name) { json ->
+                if (json?.optBoolean("ok") == true) {
+                    openRoomName = name
+                    rooms = rooms.map { if (it.id == id) it.copy(name = name) else it }
+                    roomToast(getString(R.string.room_renamed))
+                    if (roomWindowView != null) showRoomMode(RoomMode.CHAT)
+                } else roomToast(RoomClient.errorText(this, json))
+            }
+        }, 12)
+        et.requestFocus()
+    }
+
+    /** Buat room baru (nama panggilan + nama room) atau gabung pakai kode. */
+    private fun renderCreateOrJoin(body: LinearLayout, create: Boolean) {
+        val etNick = field(R.string.room_nick_hint, RoomClient.nick(this), 24, android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        val etSecond = if (create) field(R.string.room_name_hint, "", 30, android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        else field(R.string.room_code_hint, "", 14, android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS).apply {
+            typeface = Typeface.MONOSPACE
+        }
+        val tvError = label("", 12f, "#FF7B72").apply { visibility = View.GONE }
+        fun error(t: String?) { tvError.text = t.orEmpty(); tvError.visibility = if (t == null) View.GONE else View.VISIBLE }
+
+        body.addWithTop(label(getString(if (create) R.string.room_create_desc else R.string.room_join_desc), 12f, "#8B949E"), 4)
+        body.addWithTop(etNick, 10)
+        body.addWithTop(etSecond, 8)
+        body.addWithTop(tvError, 6)
+        lateinit var btn: TextView
+        btn = primaryButton(getString(if (create) R.string.room_create else R.string.room_join)) {
+            val nick = etNick.text.toString().trim()
+            val second = etSecond.text.toString().trim()
+            val code = if (create) null else RoomClient.normalizeCode(second)
+            when {
+                nick.isEmpty() -> { error(getString(R.string.room_err_nick)); return@primaryButton }
+                create && second.isEmpty() -> { error(getString(R.string.room_err_name)); return@primaryButton }
+                !create && code == null -> { error(getString(R.string.room_err_code_format)); return@primaryButton }
+            }
+            error(null)
+            btn.isEnabled = false
+            btn.text = getString(R.string.room_wait)
+            val done: (JSONObject?) -> Unit = done@{ json ->
+                btn.isEnabled = true
+                btn.text = getString(if (create) R.string.room_create else R.string.room_join)
+                val id = json?.optString("id").orEmpty()
+                if (id.isEmpty()) { error(RoomClient.errorText(this, json)); return@done }
+                RoomClient.saveNick(this, nick)
+                val info = RoomInfo(id, json!!.optString("name"), json.optBoolean("owner"), 1, 1, 0, 0L, "", "", false)
+                rooms = listOf(info) + rooms.filterNot { it.id == id }
+                roomKnownLast[id] = roomKnownLast[id] ?: 0L
+                if (roomWindowView == null) return@done
+                roomToast(getString(if (create) R.string.room_created_fmt else R.string.room_joined_fmt, info.name))
+                enterRoom(id)
+            }
+            if (create) RoomClient.create(this, nick, second, done) else RoomClient.join(this, code!!, nick, done)
+        }
+        body.addWithTop(btn, 10)
+        (if (etNick.text.isNullOrBlank()) etNick else etSecond).requestFocus()
+    }
+
+    private fun renderConfirm(body: LinearLayout) {
+        body.addWithTop(label(confirmTitle, 16f, bold = true), 8)
+        body.addWithTop(label(confirmMessage, 13f, "#C9D1D9"), 6)
+        val row = LinearLayout(this)
+        row.addWithTop(smallButton(getString(R.string.reminder_cancel)) { roomBack() }.apply {
+            textSize = 14f; setPadding(dp(12), dp(10), dp(12), dp(10))
+        }, 0, weight = true)
+        row.addView(smallButton(confirmAction, confirmDanger) {
+            val action = confirmOnYes
+            confirmOnYes = null
+            action?.invoke()
+        }.apply { textSize = 14f; setPadding(dp(12), dp(10), dp(12), dp(10)) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+        body.addWithTop(row, 16)
     }
 
     // =====================================================================
@@ -1366,35 +1853,15 @@ class FloatingPetService : Service() {
     // Fitur Pengingat: teks muncul di gelembung pada jam yang diatur di menu
     // =====================================================================
 
-    private val reminderRunnable = object : Runnable {
-        override fun run() {
-            checkReminders()
-            mainHandler.postDelayed(this, REMINDER_CHECK_MS)
-        }
-    }
-
-    /** Cek apakah ada pengingat yang jamnya sama dengan sekarang (tiap pengingat 1x per hari). */
-    private fun checkReminders() {
-        if (floatingView == null) return
-        val now = Calendar.getInstance()
-        val hour = now.get(Calendar.HOUR_OF_DAY)
-        val minute = now.get(Calendar.MINUTE)
-        val stamp = "${now.get(Calendar.YEAR)}-${now.get(Calendar.DAY_OF_YEAR)} $hour:$minute"
-
-        val due = ReminderStore.load(this).firstOrNull { r ->
-            r.enabled && r.hour == hour && r.minute == minute && reminderLastFired[r.id] != stamp
-        } ?: return
-        reminderLastFired[due.id] = stamp
-        fireReminder(due)
-    }
-
-    private fun fireReminder(reminder: Reminder) {
-        if (chatWindowView != null) return // sedang mengetik chat: jangan diganggu
+    /**
+     * Dipanggil ReminderReceiver saat alarm pengingat berbunyi dan karakter sedang tampil:
+     * teks pengingat muncul di gelembung + karakter melompat kecil.
+     * (Suara, getar & notifikasi sudah diurus ReminderReceiver.)
+     */
+    fun showReminderBubble(text: String) {
+        if (floatingView == null || chatWindowView != null) return
         resetSleepTimer()
-        vibrate()
-        playCustomSound()
-        showBubble(reminder.text.ifBlank { getString(R.string.reminder_default_text) }, REMINDER_BUBBLE_MS)
-        // Lompat kecil supaya pengingat lebih terlihat
+        showBubble(text, REMINDER_BUBBLE_MS)
         petImage.animate().scaleX(1.15f).scaleY(1.15f).setDuration(150).withEndAction {
             petImage.animate().scaleX(1f).scaleY(1f).setDuration(150).start()
         }.start()
@@ -1480,6 +1947,7 @@ class FloatingPetService : Service() {
         floatingView?.let { windowManager.removeView(it) }
         floatingView = null
         isRunning = false
+        if (instance === this) instance = null
     }
 
     companion object {
@@ -1493,7 +1961,7 @@ class FloatingPetService : Service() {
         private const val WANDER_MAX_DELAY_MS = 18_000L
         private const val WANDER_SPEED_DP_PER_S = 45f    // kecepatan jalan pelan
         private const val WANDER_HOP_DP = 26f            // tinggi lompatan
-        private const val REMINDER_CHECK_MS = 20_000L    // cek pengingat tiap 20 detik
+        private const val SHARE_VISIBLE_MS = 30_000L     // kode room hanya terlihat 30 detik
         private const val REMINDER_BUBBLE_MS = 12_000L   // lama gelembung pengingat tampil
         private const val TOUCH_SLOP_DP = 20f      // dp; geser di bawah ini = tap / tekan lama
         private const val MOVE_DURATION_MS = 250L  // durasi animasi naik/turun saat chat dibuka/ditutup
@@ -1627,5 +2095,9 @@ class FloatingPetService : Service() {
 
         // Status service (dipakai MainActivity agar tidak mengirim intent ke service mati)
         var isRunning = false
+
+        /** Service yang sedang berjalan (dipakai ReminderReceiver untuk gelembung pengingat). */
+        var instance: FloatingPetService? = null
+            private set
     }
 }

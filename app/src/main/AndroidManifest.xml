@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Izin untuk efek getar saat karakter di-tap -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Pengingat: notifikasi (Android 13+), alarm tepat waktu, jadwal ulang setelah HP restart -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Izin membaca galeri:
          - Android 13+ (API 33+): READ_MEDIA_IMAGES (+ partial access di Android 14)
@@ -45,6 +49,26 @@
             android:exported="false"
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Buat / edit pengingat (3 langkah) -->
+        <activity
+            android:name=".ReminderEditActivity"
+            android:exported="false"
+            android:parentActivityName=".EffectsActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Alarm pengingat + jadwal ulang setelah HP dinyalakan / jam diubah / aplikasi diperbarui -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Service yang menampilkan karakter hewan melayang -->
         <service

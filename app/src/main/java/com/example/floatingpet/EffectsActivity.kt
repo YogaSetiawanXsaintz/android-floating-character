@@ -1,6 +1,5 @@
 package com.example.floatingpet
 
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -10,7 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -114,7 +112,7 @@ class EffectsActivity : AppCompatActivity() {
         setupMotion()
         setupPersona()
         setupTouch()
-        findViewById<Button>(R.id.btn_add_reminder).setOnClickListener { pickReminderTime(null) }
+        findViewById<Button>(R.id.btn_add_reminder).setOnClickListener { openReminderEditor(null) }
         renderReminders()
     }
 
@@ -283,128 +281,123 @@ class EffectsActivity : AppCompatActivity() {
     // Pengingat dari kucing: daftar + tambah / ubah / hapus / aktif-nonaktif
     // =====================================================================
 
-    /** Gambar ulang daftar pengingat dari penyimpanan (+ jumlah aktif di ubin). */
+    /** Gambar ulang daftar pengingat: kartu berisi jam, teks, jadwal, suara + Edit / Hapus / saklar. */
     private fun renderReminders() {
         val reminders = ReminderStore.load(this)
         val active = reminders.count { it.enabled }
         tvReminderCount.text = getString(R.string.tile_reminders_sub_fmt, active)
         reminderList.removeAllViews()
-        tvReminderEmpty.visibility = if (reminders.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+        tvReminderEmpty.visibility = if (reminders.isEmpty()) View.VISIBLE else View.GONE
         val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
 
         reminders.forEach { reminder ->
-            val row = LinearLayout(this).apply {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_chat_input)
+                setPadding(px(12), px(10), px(12), px(10))
+                alpha = if (reminder.enabled) 1f else 0.6f
+                // Ketuk kartu = edit
+                setOnClickListener { openReminderEditor(reminder.id) }
+            }
+
+            // Baris atas: jam besar + saklar aktif/nonaktif
+            val top = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_chat_input)
-                setPadding((8 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt())
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = (6 * dp).toInt() }
             }
-
-            // Aktif / nonaktif tanpa menghapus
-            val check = CheckBox(this).apply {
-                isChecked = reminder.enabled
-                buttonTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E5FF"))
-                setOnCheckedChangeListener { _, checked ->
-                    updateReminder(reminder.copy(enabled = checked))
-                }
-            }
-
-            // Jam + teks; diketuk untuk mengubah
-            val label = TextView(this).apply {
-                text = "${reminder.timeLabel()}  •  ${reminder.text}"
-                setTextColor(if (reminder.enabled) Color.WHITE else Color.parseColor("#8B949E"))
-                textSize = 14f
-                setPadding((4 * dp).toInt(), (10 * dp).toInt(), (4 * dp).toInt(), (10 * dp).toInt())
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                setOnClickListener { askReminderText(reminder, reminder.hour, reminder.minute) }
-            }
-
-            val delete = Button(this).apply {
-                text = getString(R.string.reminder_delete)
-                isAllCaps = false
-                textSize = 12f
+            top.addView(TextView(this).apply {
+                text = reminder.timeLabel()
                 setTextColor(Color.WHITE)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#B3261E"))
-                setOnClickListener { deleteReminder(reminder) }
-            }
-
-            row.addView(check)
-            row.addView(label)
-            row.addView(delete)
-            reminderList.addView(row)
-        }
-    }
-
-    /** Langkah 1: pilih jam (24 jam). existing = null berarti pengingat baru. */
-    private fun pickReminderTime(existing: Reminder?) {
-        val startHour = existing?.hour ?: 7
-        val startMinute = existing?.minute ?: 0
-        TimePickerDialog(this, { _, hour, minute ->
-            askReminderText(existing, hour, minute)
-        }, startHour, startMinute, true).show()
-    }
-
-    /** Langkah 2: isi / ubah teks pengingat. */
-    private fun askReminderText(existing: Reminder?, hour: Int, minute: Int) {
-        val timeLabel = Reminder(0, hour, minute, "").timeLabel()
-        val dp = resources.displayMetrics.density
-        val input = EditText(this).apply {
-            setText(existing?.text ?: getString(R.string.reminder_default_text))
-            hint = getString(R.string.reminder_text_hint)
-            setSelection(text.length)
-            maxLines = 3
-        }
-        val container = LinearLayout(this).apply {
-            setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
-            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-
-        val builder = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.reminder_dialog_title, timeLabel))
-            .setView(container)
-            .setPositiveButton(R.string.reminder_save, null) // diatur di bawah agar bisa validasi
-            .setNegativeButton(R.string.reminder_cancel, null)
-        if (existing != null) {
-            // Saat mengubah: tombol tengah untuk mengganti jam
-            builder.setNeutralButton(R.string.reminder_change_time) { _, _ -> pickReminderTime(existing) }
-        }
-        val dialog = builder.create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val text = input.text.toString().trim()
-                if (text.isEmpty()) {
-                    input.error = getString(R.string.reminder_empty_text)
-                    return@setOnClickListener
+                textSize = 20f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            top.addView(SwitchCompat(this).apply {
+                isChecked = reminder.enabled
+                setOnCheckedChangeListener { _, checked ->
+                    val updated = reminder.copy(enabled = checked)
+                    if (checked && updated.nextTrigger() == null) {
+                        // Pengingat sekali yang tanggalnya sudah lewat: minta pilih tanggal baru
+                        isChecked = false
+                        Toast.makeText(this@EffectsActivity, R.string.rem_err_past_toggle, Toast.LENGTH_LONG).show()
+                        openReminderEditor(reminder.id)
+                        return@setOnCheckedChangeListener
+                    }
+                    ReminderStore.upsert(this@EffectsActivity, updated)
+                    reminderList.post { renderReminders() }
                 }
-                val updated = existing?.copy(hour = hour, minute = minute, text = text)
-                    ?: Reminder(System.currentTimeMillis(), hour, minute, text, true)
-                updateReminder(updated)
-                Toast.makeText(this, getString(R.string.reminder_saved, updated.timeLabel()), Toast.LENGTH_SHORT).show()
-                dialog.dismiss()
+            })
+            card.addView(top)
+
+            card.addView(TextView(this).apply {
+                text = reminder.text
+                setTextColor(Color.WHITE)
+                textSize = 15f
+            })
+
+            val soundLabel = when {
+                !reminder.soundOn -> getString(R.string.rem_sound_off_label)
+                reminder.soundPath != null -> "♪ " + (reminder.soundName ?: "suara")
+                else -> getString(R.string.rem_sound_on_label)
             }
+            card.addView(TextView(this).apply {
+                text = getString(R.string.rem_card_meta_fmt, reminder.scheduleLabel(this@EffectsActivity), soundLabel)
+                setTextColor(Color.parseColor("#8B949E"))
+                textSize = 12f
+                setPadding(0, px(2), 0, 0)
+            })
+
+            // Baris bawah: Edit & Hapus
+            val actions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.END
+                setPadding(0, px(8), 0, 0)
+            }
+            fun action(label: Int, danger: Boolean, onClick: () -> Unit) = TextView(this).apply {
+                text = getString(label)
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setBackgroundResource(if (danger) R.drawable.bg_small_btn_danger else R.drawable.bg_small_btn)
+                setPadding(px(14), px(7), px(14), px(7))
+                setOnClickListener { onClick() }
+            }
+            actions.addView(action(R.string.rem_edit, false) { openReminderEditor(reminder.id) })
+            actions.addView(action(R.string.reminder_delete, true) { confirmDeleteReminder(reminder) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { marginStart = px(8) })
+            card.addView(actions)
+
+            reminderList.addView(card, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(8) })
         }
-        dialog.show()
     }
 
-    /** Simpan (tambah baru atau ganti yang id-nya sama) lalu gambar ulang daftar. */
-    private fun updateReminder(reminder: Reminder) {
-        val list = ReminderStore.load(this)
-        val index = list.indexOfFirst { it.id == reminder.id }
-        if (index >= 0) list[index] = reminder else list.add(reminder)
-        ReminderStore.save(this, list)
-        reminderList.post { renderReminders() }
+    /** Buka halaman 3 langkah. id = null -> pengingat baru. */
+    private fun openReminderEditor(id: Long?) {
+        startActivity(Intent(this, ReminderEditActivity::class.java).apply {
+            if (id != null) putExtra(ReminderEditActivity.EXTRA_ID, id)
+        })
     }
 
-    private fun deleteReminder(reminder: Reminder) {
-        val list = ReminderStore.load(this).filterNot { it.id == reminder.id }
-        ReminderStore.save(this, list)
-        renderReminders()
-        Toast.makeText(this, getString(R.string.reminder_deleted), Toast.LENGTH_SHORT).show()
+    private fun confirmDeleteReminder(reminder: Reminder) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.rem_delete_title)
+            .setMessage(getString(R.string.rem_delete_msg, reminder.text, reminder.scheduleLabel(this), reminder.timeLabel()))
+            .setNegativeButton(R.string.reminder_cancel, null)
+            .setPositiveButton(R.string.reminder_delete) { _, _ ->
+                ReminderStore.delete(this, reminder.id)
+                renderReminders()
+                Toast.makeText(this, getString(R.string.reminder_deleted), Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Kembali dari halaman edit pengingat -> daftar diperbarui
+        if (::reminderList.isInitialized) renderReminders()
+    }
 
     // =====================================================================
     // 5. Kepribadian AI (nama, panggilan, sifat) -> dipakai sebagai persona Chat AI

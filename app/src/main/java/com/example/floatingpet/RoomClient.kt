@@ -18,12 +18,16 @@ import java.util.concurrent.TimeUnit
 /**
  * Penghubung ke server Room (Supabase project "your-friends-room").
  *
- * Aplikasi hanya memanggil 5 fungsi RPC di server: room_create, room_join,
- * room_send, room_fetch, room_leave. Tabel tidak bisa dibaca langsung,
- * jadi kunci publik di bawah ini aman berada di dalam APK.
+ * Setiap room dikenali dengan ID tetap (bukan kodenya), jadi anggota tetap di
+ * dalam room walaupun pemilik mengganti kode. Kode room TIDAK PERNAH disimpan
+ * di HP: kode hanya diminta dari server saat tombol "Bagikan kode" ditekan.
  *
- * Batas di server: 20 anggota per room, pesan maks 500 karakter,
- * maks 20 pesan/menit per HP, data otomatis terhapus setelah 7 hari.
+ * Tabel tidak bisa dibaca langsung (hanya lewat fungsi RPC), jadi kunci publik
+ * di bawah ini aman berada di dalam APK.
+ *
+ * Batas di server: 20 anggota per room, maks 10 room buatan per HP, pesan maks
+ * 500 karakter, maks 20 pesan/menit, maks 10 kode salah per jam, data
+ * otomatis terhapus setelah 7 hari tidak aktif.
  */
 object RoomClient {
 
@@ -31,12 +35,9 @@ object RoomClient {
     private const val PUBLISHABLE_KEY = "sb_publishable_FjI0Ed-dIdKo8CrbnepOgg_UD_jEQBP"
 
     const val KEY_DEVICE_ID = "room_device_id"
-    const val KEY_ROOM_CODE = "room_code"
     const val KEY_ROOM_NICK = "room_nick"
-    const val KEY_CHAT_MODE = "chat_mode" // "ai" atau "room"
+    private const val KEY_ROOM_READS = "room_reads" // {roomId: id pesan terakhir yang sudah dibaca}
 
-    // Client terpisah dari Chat AI, supaya pembatalan request AI tidak ikut
-    // membatalkan pengambilan pesan room (dan sebaliknya)
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -47,7 +48,7 @@ object RoomClient {
     private fun prefs(context: Context) =
         context.getSharedPreferences(FloatingPetService.PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** ID acak per HP (dibuat sekali). Dipakai server untuk mengenali anggota room. */
+    /** ID acak per HP (dibuat sekali). Dipakai server untuk mengenali anggota & pemilik room. */
     fun deviceId(context: Context): String {
         val p = prefs(context)
         p.getString(KEY_DEVICE_ID, null)?.let { return it }
@@ -56,22 +57,30 @@ object RoomClient {
         return id
     }
 
-    fun currentRoom(context: Context): String? =
-        prefs(context).getString(KEY_ROOM_CODE, null)?.takeIf { it.isNotBlank() }
-
     fun nick(context: Context): String = prefs(context).getString(KEY_ROOM_NICK, "").orEmpty()
 
-    fun chatMode(context: Context): String = prefs(context).getString(KEY_CHAT_MODE, "ai") ?: "ai"
-
-    fun setChatMode(context: Context, mode: String) {
-        prefs(context).edit().putString(KEY_CHAT_MODE, mode).apply()
+    fun saveNick(context: Context, nick: String) {
+        prefs(context).edit().putString(KEY_ROOM_NICK, nick).apply()
     }
 
-    fun saveRoom(context: Context, code: String?, nick: String? = null) {
-        val e = prefs(context).edit()
-        if (code == null) e.remove(KEY_ROOM_CODE) else e.putString(KEY_ROOM_CODE, code)
-        if (nick != null) e.putString(KEY_ROOM_NICK, nick)
-        e.apply()
+    fun reads(context: Context): JSONObject = try {
+        JSONObject(prefs(context).getString(KEY_ROOM_READS, null) ?: "{}")
+    } catch (e: Exception) {
+        JSONObject()
+    }
+
+    /** Tandai pesan sampai lastId di room ini sudah dibaca. */
+    fun markRead(context: Context, roomId: String, lastId: Long) {
+        val r = reads(context)
+        if (r.optLong(roomId, 0L) >= lastId) return
+        r.put(roomId, lastId)
+        prefs(context).edit().putString(KEY_ROOM_READS, r.toString()).apply()
+    }
+
+    fun forgetRoom(context: Context, roomId: String) {
+        val r = reads(context)
+        r.remove(roomId)
+        prefs(context).edit().putString(KEY_ROOM_READS, r.toString()).apply()
     }
 
     /**
@@ -105,32 +114,46 @@ object RoomClient {
         })
     }
 
-    fun create(context: Context, nick: String, cb: (JSONObject?) -> Unit) =
-        rpc("room_create", JSONObject().put("p_device", deviceId(context)).put("p_nick", nick), cb)
+    private fun base(context: Context, roomId: String? = null): JSONObject =
+        JSONObject().put("p_device", deviceId(context)).also { if (roomId != null) it.put("p_room", roomId) }
+
+    fun create(context: Context, nick: String, name: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_create", base(context).put("p_nick", nick).put("p_name", name), cb)
 
     fun join(context: Context, code: String, nick: String, cb: (JSONObject?) -> Unit) =
-        rpc(
-            "room_join",
-            JSONObject().put("p_code", code).put("p_device", deviceId(context)).put("p_nick", nick),
-            cb
-        )
+        rpc("room_join", base(context).put("p_code", code).put("p_nick", nick), cb)
 
-    fun send(context: Context, code: String, text: String, cb: (JSONObject?) -> Unit) =
-        rpc(
-            "room_send",
-            JSONObject().put("p_code", code).put("p_device", deviceId(context)).put("p_body", text),
-            cb
-        )
+    fun list(context: Context, cb: (JSONObject?) -> Unit) =
+        rpc("room_list", base(context).put("p_reads", reads(context)), cb)
 
-    fun fetch(context: Context, code: String, afterId: Long, cb: (JSONObject?) -> Unit) =
-        rpc(
-            "room_fetch",
-            JSONObject().put("p_code", code).put("p_device", deviceId(context)).put("p_after", afterId),
-            cb
-        )
+    fun fetch(context: Context, roomId: String, afterId: Long, cb: (JSONObject?) -> Unit) =
+        rpc("room_fetch", base(context, roomId).put("p_after", afterId), cb)
 
-    fun leave(context: Context, code: String, cb: (JSONObject?) -> Unit) =
-        rpc("room_leave", JSONObject().put("p_code", code).put("p_device", deviceId(context)), cb)
+    fun send(context: Context, roomId: String, text: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_send", base(context, roomId).put("p_body", text), cb)
+
+    fun leave(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_leave", base(context, roomId), cb)
+
+    fun delete(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_delete", base(context, roomId), cb)
+
+    fun rotateCode(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_rotate_code", base(context, roomId), cb)
+
+    fun rename(context: Context, roomId: String, name: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_rename", base(context, roomId).put("p_name", name), cb)
+
+    fun shareCode(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_share_code", base(context, roomId), cb)
+
+    /** Terima "YF-7K2Q-9XMP", "yf7k2q9xmp" atau "7K2Q9XMP" -> "YF-7K2Q-9XMP" (null bila salah format). */
+    fun normalizeCode(raw: String): String? {
+        val clean = raw.uppercase().filter { it.isLetterOrDigit() }
+        val body = if (clean.startsWith("YF") && clean.length == 10) clean.drop(2) else clean
+        if (body.length != 8) return null
+        return "YF-${body.take(4)}-${body.drop(4)}"
+    }
 
     /** Ubah kode error server menjadi pesan yang mudah dipahami. */
     fun errorText(context: Context, json: JSONObject?): String {
@@ -141,8 +164,12 @@ object RoomClient {
                 code == "not_found" -> R.string.room_err_not_found
                 code == "room_full" -> R.string.room_err_full
                 code == "nick_required" -> R.string.room_err_nick
+                code == "name_required" -> R.string.room_err_name
                 code == "too_fast" -> R.string.room_err_too_fast
-                code == "not_member" -> R.string.room_err_not_member
+                code == "not_member" || code == "room_gone" -> R.string.room_err_not_member
+                code == "not_owner" -> R.string.room_err_not_owner
+                code == "too_many_tries" -> R.string.room_err_too_many_tries
+                code == "too_many_rooms" -> R.string.room_err_too_many_rooms
                 else -> R.string.room_err_generic
             }
         )

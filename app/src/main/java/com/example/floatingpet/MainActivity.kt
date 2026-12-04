@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Pastikan semua pengingat terjadwal di alarm sistem (juga pengingat lama dari versi sebelumnya)
+        ReminderScheduler.scheduleAll(this)
         setContentView(R.layout.activity_main)
 
         statusText = findViewById(R.id.status_text)

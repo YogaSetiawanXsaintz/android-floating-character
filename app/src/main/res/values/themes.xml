@@ -5,4 +5,16 @@
         <item name="colorPrimaryDark">@color/orange_dark</item>
         <item name="colorAccent">@color/orange_dark</item>
     </style>
+
+    <!-- Tombol kecil di halaman pengingat -->
+    <style name="RemSmallBtn">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/bg_small_btn</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">13sp</item>
+    </style>
 </resources>
