@@ -54,6 +54,7 @@ class ReminderEditActivity : AppCompatActivity() {
     private val tempSounds = mutableListOf<String>() // file suara baru yang belum disimpan
 
     private lateinit var etText: EditText
+    private lateinit var tvTextError: View
     private lateinit var tvTime: TextView
     private lateinit var tvDate: TextView
     private lateinit var tvNext: TextView
@@ -90,6 +91,7 @@ class ReminderEditActivity : AppCompatActivity() {
             getString(if (existing != null) R.string.rem_title_edit else R.string.rem_title_new)
 
         etText = findViewById(R.id.et_rem_text)
+        tvTextError = findViewById(R.id.tv_rem_text_error)
         tvTime = findViewById(R.id.tv_rem_time)
         tvDate = findViewById(R.id.tv_rem_date)
         tvNext = findViewById(R.id.tv_rem_next)
@@ -101,7 +103,7 @@ class ReminderEditActivity : AppCompatActivity() {
 
         etText.setText(existing?.text.orEmpty())
         etText.setSelection(etText.text.length)
-        etText.setOnFocusChangeListener { _, _ -> findViewById<View>(R.id.tv_rem_text_error).visibility = View.GONE }
+        etText.setOnFocusChangeListener { _, _ -> tvTextError.visibility = View.GONE }
         swSound.isChecked = existing?.soundOn ?: true
         swVibrate.isChecked = existing?.vibrate ?: true
 
@@ -149,7 +151,7 @@ class ReminderEditActivity : AppCompatActivity() {
         when (step) {
             1 -> {
                 if (etText.text.toString().trim().isEmpty()) {
-                    findViewById<View>(R.id.tv_rem_text_error).visibility = View.VISIBLE
+                    tvTextError.visibility = View.VISIBLE
                     return
                 }
                 showStep(2)
@@ -171,7 +173,7 @@ class ReminderEditActivity : AppCompatActivity() {
                     setOnClickListener {
                         etText.setText(s)
                         etText.setSelection(s.length)
-                        findViewById<View>(R.id.tv_rem_text_error).visibility = View.GONE
+                        tvTextError.visibility = View.GONE
                     }
                 }, chipParams())
             }
