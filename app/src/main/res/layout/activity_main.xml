@@ -141,5 +141,16 @@
         android:text="@string/how_to_hint"
         android:textColor="#8B949E"
         android:textSize="12sp" />
+
+        <!-- Versi aplikasi + cek update manual -->
+        <TextView
+            android:id="@+id/tv_version"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:padding="8dp"
+            android:textColor="#00E5FF"
+            android:textSize="13sp" />
 </LinearLayout>
 </ScrollView>

@@ -253,6 +253,19 @@
     <string name="rem_sound_off_label">Senyap</string>
     <string name="rem_sound_on_label">Suara bawaan</string>
     <string name="rem_card_meta_fmt">%1$s · %2$s</string>
+    <string name="update_version_fmt">Versi %1$s · Cek update</string>
+    <string name="update_checking">Mengecek update…</string>
+    <string name="update_failed">Gagal mengecek atau mengunduh update. Cek internetmu.</string>
+    <string name="update_none">Belum ada versi rilis</string>
+    <string name="update_latest">Kamu sudah memakai versi terbaru</string>
+    <string name="update_title">Update tersedia</string>
+    <string name="update_msg_fmt">Versi %1$s sudah keluar (kamu pakai %2$s).</string>
+    <string name="update_whats_new">Yang baru:</string>
+    <string name="update_later">Nanti</string>
+    <string name="update_now">Update sekarang</string>
+    <string name="update_downloading">Mengunduh update…</string>
+    <string name="update_downloading_size">YourFriends.apk · %1$s</string>
+    <string name="update_allow_install">Izinkan \"Pasang aplikasi tak dikenal\" untuk Your Friends, lalu kembali ke aplikasi</string>
     <string-array name="rem_day_short">
         <item>Sen</item><item>Sel</item><item>Rab</item><item>Kam</item><item>Jum</item><item>Sab</item><item>Min</item>
     </string-array>

@@ -24,6 +24,18 @@ def zaiModel = (System.getenv("ZAI_MODEL") ?: "glm-4.7-flash")
         .replace("\\", "\\\\")
         .replace("\"", "\\\"")
 
+// ------------------------------------------------------------------
+// VERSI & TANDA TANGAN (diisi GitHub Actions, lihat .github/workflows/main.yml)
+//   VERSION_CODE   : nomor build (naik otomatis tiap build di GitHub)
+//   SIGNING_*      : kunci tanda tangan TETAP, supaya APK baru bisa langsung
+//                    menimpa APK lama tanpa harus menghapus aplikasi dulu.
+// Tanpa SIGNING_* (mis. build di laptop), APK memakai kunci debug biasa.
+// ------------------------------------------------------------------
+def appVersionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+def keystoreFile = System.getenv("SIGNING_KEYSTORE_FILE")
+def keystorePassword = System.getenv("SIGNING_PASSWORD")
+def hasReleaseKey = keystoreFile && keystorePassword && file(keystoreFile).exists()
+
 android {
     namespace 'com.example.floatingpet'
     compileSdk 34
@@ -32,8 +44,8 @@ android {
         applicationId "com.example.floatingpet"
         minSdk 24          // Android 7.0 ke atas
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName "1.${appVersionCode}"
 
         // Dipakai FloatingPetService untuk fitur Chat AI (format OpenAI-compatible)
         buildConfigField "String", "API_KEY", "\"${zaiApiKey}\""
@@ -46,8 +58,22 @@ android {
         buildConfig true
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            yourfriends {
+                storeFile file(keystoreFile)
+                storeType "pkcs12"
+                storePassword keystorePassword
+                keyAlias "yourfriends"
+                keyPassword keystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Kunci tetap bila tersedia; kalau tidak, pakai kunci debug agar build tetap jalan
+            signingConfig hasReleaseKey ? signingConfigs.yourfriends : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
