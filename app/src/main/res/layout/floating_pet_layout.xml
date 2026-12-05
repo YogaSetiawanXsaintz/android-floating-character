@@ -10,6 +10,7 @@
     <TextView
         android:id="@+id/meow_bubble"
         android:layout_width="wrap_content"
+        android:maxWidth="240dp"
         android:layout_height="wrap_content"
         android:layout_marginBottom="4dp"
         android:background="@drawable/bg_meow_bubble"
@@ -22,6 +23,44 @@
         android:textSize="13sp"
         android:textStyle="bold"
         android:visibility="gone" />
+
+    <!-- Tombol di bawah gelembung pesan room: balas langsung / buka room -->
+    <LinearLayout
+        android:id="@+id/room_actions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/btn_bubble_reply"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_reply_btn"
+            android:paddingLeft="12dp"
+            android:paddingTop="5dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="5dp"
+            android:text="@string/room_reply"
+            android:textColor="#00E5FF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_bubble_open"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_reply_btn"
+            android:paddingLeft="12dp"
+            android:paddingTop="5dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="5dp"
+            android:text="@string/room_open"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="wrap_content"
@@ -47,5 +86,21 @@
             android:contentDescription="@string/close_desc"
             android:padding="5dp"
             android:src="@drawable/ic_close" />
+
+        <!-- Angka merah: jumlah pesan room yang belum dibaca -->
+        <TextView
+            android:id="@+id/pet_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="20dp"
+            android:layout_gravity="start|top"
+            android:background="@drawable/bg_badge"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:paddingLeft="5dp"
+            android:paddingRight="5dp"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

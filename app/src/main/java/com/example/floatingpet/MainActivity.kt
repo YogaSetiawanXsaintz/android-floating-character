@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnSound: Button
     private lateinit var btnStart: Button
     private lateinit var btnStop: Button
+    private lateinit var updateChecker: UpdateChecker
 
     private val prefs by lazy {
         getSharedPreferences(FloatingPetService.PREFS_NAME, MODE_PRIVATE)
@@ -79,6 +80,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Pastikan semua pengingat terjadwal di alarm sistem (juga pengingat lama dari versi sebelumnya)
+        ReminderScheduler.scheduleAll(this)
         setContentView(R.layout.activity_main)
 
         statusText = findViewById(R.id.status_text)
@@ -88,6 +91,14 @@ class MainActivity : AppCompatActivity() {
         btnSound = findViewById(R.id.btn_sound)
         btnStart = findViewById(R.id.btn_start)
         btnStop = findViewById(R.id.btn_stop)
+
+        // Versi aplikasi + cek update (otomatis saat dibuka, atau ketuk tulisan versi)
+        updateChecker = UpdateChecker(this)
+        findViewById<TextView>(R.id.tv_version).apply {
+            text = getString(R.string.update_version_fmt, BuildConfig.VERSION_NAME)
+            setOnClickListener { updateChecker.check(manual = true) }
+        }
+        updateChecker.check(manual = false)
 
         btnStart.setOnClickListener {
             if (Settings.canDrawOverlays(this)) {
@@ -122,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         loadPreview()
         showLastCrashIfAny()
         askVibrationOnce()
+        updateChecker.onResume() // lanjut pasang update setelah izin diberikan
     }
 
     /**

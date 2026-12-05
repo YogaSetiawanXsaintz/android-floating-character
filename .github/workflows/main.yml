@@ -1,13 +1,20 @@
 name: Build Android APK
 
+# - Push ke main      : build APK bertanda tangan tetap + buat GitHub Release otomatis
+# - Jalankan manual   : build saja (untuk mengetes cabang), tanpa Release
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: write   # dibutuhkan untuk membuat Release
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -21,12 +28,42 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
+    # Kunci tanda tangan tetap dari Secrets (Settings > Secrets and variables > Actions)
+    - name: Siapkan kunci tanda tangan
+      env:
+        KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      run: |
+        if [ -n "$KEYSTORE_B64" ] && [ -n "$SIGNING_PASSWORD" ]; then
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/yourfriends.jks"
+          echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/yourfriends.jks" >> "$GITHUB_ENV"
+          echo "SIGNING_PASSWORD=$SIGNING_PASSWORD" >> "$GITHUB_ENV"
+          echo "HAS_KEY=1" >> "$GITHUB_ENV"
+          echo "Kunci tetap ditemukan"
+        else
+          echo "::warning::Secrets SIGNING_KEYSTORE_BASE64 / SIGNING_PASSWORD belum diisi. APK memakai kunci debug dan Release tidak dibuat."
+        fi
+
     - name: Build with Gradle
-      run: ./gradlew assembleDebug
+      run: ./gradlew assembleRelease
+
+    - name: Siapkan file APK
+      run: cp app/build/outputs/apk/release/app-release.apk YourFriends.apk
 
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
         name: FloatingPet-APK
-        path: app/build/outputs/apk/debug/app-debug.apk
-        
+        path: YourFriends.apk
+
+    # Release hanya dari main dan hanya bila memakai kunci tetap
+    - name: Buat GitHub Release
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.HAS_KEY == '1'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        { git log -1 --pretty=%s; echo; git log -1 --pretty=%b | sed '/^Co-Authored-By/d;/^Claude-Session/d'; } > notes.txt
+        gh release create "v1.${VERSION_CODE}" YourFriends.apk \
+          --title "Your Friends 1.${VERSION_CODE}" \
+          --notes-file notes.txt \
+          --latest
