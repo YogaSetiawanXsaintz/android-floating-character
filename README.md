@@ -189,6 +189,6 @@ Dibuat dengan ❤️ oleh **[YogaSetiawanXsaintz](https://github.com/YogaSetiawa
 
 *Meong!* 🐾
 
-Test Update Pertama
+Test Update Kedua
 
 </div>
