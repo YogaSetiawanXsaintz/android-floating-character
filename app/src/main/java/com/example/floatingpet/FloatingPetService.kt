@@ -74,7 +74,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Service yang menampilkan karakter hewan melayang di atas aplikasi lain
+ * Service yang menampilkan karakter melayang di atas aplikasi lain
  * menggunakan WindowManager + TYPE_APPLICATION_OVERLAY.
  *
  * Fitur:
@@ -98,7 +98,7 @@ import kotlin.random.Random
  * - Saat Chat AI dibuka, karakter otomatis naik ke atas zona keyboard agar tidak
  *   tertutup keyboard, lalu kembali ke posisi semula saat chat ditutup.
  * - Auto-sleep: 5 menit tanpa sentuhan -> tampil "Zzz..." + gambar meredup.
- * - Papan Tulis Bersama: ketuk karakter (bila punya room berdua) -> papan coret kecil,
+ * - Papan Tulis Bersama: tekan lama karakter -> tab "Papan" (bila punya room berdua),
  *   coretan & pesan singkat muncul di dekat karakter pasangan.
  * - Rindu: tombol hati di bawah karakter -> HP pasangan bergetar dengan pola detak
  *   jantung dan karakternya bangun membawa papan "Pacarmu kangen nih...".
@@ -1202,6 +1202,8 @@ class FloatingPetService : Service() {
         }
         view.findViewById<View>(R.id.tab_ai).setOnClickListener { editText.requestFocus() }
         view.findViewById<View>(R.id.tab_room).setOnClickListener { openRoomWindow(null) }
+        // Tab "Papan": buka Papan Tulis Kecil (hanya untuk room berdua)
+        view.findViewById<View>(R.id.tab_board).setOnClickListener { openBoard() }
     }
 
     private val roomPollRunnable = object : Runnable {
@@ -1326,8 +1328,6 @@ class FloatingPetService : Service() {
         when {
             unread.size == 1 -> openRoomWindow(unread[0].id)
             unread.size > 1 -> openRoomWindow(null)
-            // Punya room berdua -> buka Papan Tulis Kecil
-            couples().isNotEmpty() -> openBoard()
             else -> showMeow()
         }
     }

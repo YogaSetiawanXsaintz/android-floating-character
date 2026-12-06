@@ -106,7 +106,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content">
 
-        <!-- Gambar hewan (ganti pet.png dengan gambar milikmu) -->
+        <!-- Gambar karakter (ganti pet.png dengan gambar milikmu) -->
         <ImageView
             android:id="@+id/pet_image"
             android:layout_width="84dp"
