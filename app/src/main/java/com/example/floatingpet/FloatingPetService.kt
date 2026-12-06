@@ -1,6 +1,7 @@
 package com.example.floatingpet
 
 import android.animation.Animator
+import android.animation.ObjectAnimator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
@@ -9,6 +10,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Typeface
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -98,6 +101,13 @@ class FloatingPetService : Service() {
     private lateinit var petImage: ImageView
     private lateinit var meowBubble: TextView
     private lateinit var petBadge: TextView
+    private lateinit var streakBadge: TextView
+
+    // ===== Api Cinta (love streak) =====
+    private var sickAnimator: ObjectAnimator? = null
+    private var effectView: View? = null
+    private var brokenNotified = setOf<String>()   // room yang sudah diberi tahu "api padam"
+    private var greetInFlight = false
 
     private lateinit var roomActions: View
 
@@ -193,6 +203,8 @@ class FloatingPetService : Service() {
         petImage = root.findViewById(R.id.pet_image)
         meowBubble = root.findViewById(R.id.meow_bubble)
         petBadge = root.findViewById(R.id.pet_badge)
+        streakBadge = root.findViewById(R.id.streak_badge)
+        streakBadge.setOnClickListener { openStreakPage() }
         roomActions = root.findViewById(R.id.room_actions)
         // Gelembung pesan room: ketuk gelembung / "Buka room" = buka room itu, "Balas" = balas langsung
         meowBubble.setOnClickListener {
@@ -750,7 +762,7 @@ class FloatingPetService : Service() {
 
         // Tap singkat = efek "Meow" (+ suara kustom bila ada)
         // Tap: kalau ada pesan room yang belum dibaca -> buka room, kalau tidak "Meow!"
-        petImage.setOnClickListener { openUnreadRoomOrMeow() }
+        petImage.setOnClickListener { onPetTap() }
 
         petImage.setOnTouchListener { view, event ->
             when (event.action) {
@@ -922,6 +934,174 @@ class FloatingPetService : Service() {
     }
 
     // =====================================================================
+    // Api Cinta: lencana streak, robot demam, sapa harian, efek sentuh per level
+    // =====================================================================
+
+    /** Room berdua yang ditampilkan di lencana: yang padam dulu, lalu streak tertinggi. */
+    private fun mainStreak(): StreakInfo? {
+        val all = rooms.mapNotNull { it.streak }
+        return all.firstOrNull { it.broken } ?: all.maxByOrNull { it.streak }
+    }
+
+    /** Perbarui lencana "🔥 N Hari", lingkaran warna level, dan keadaan demam. */
+    private fun updateStreakUi(notify: Boolean) {
+        if (!::streakBadge.isInitialized) return
+        val s = mainStreak()
+        if (s == null) {
+            streakBadge.visibility = View.GONE
+            petImage.background = null
+            petImage.setPadding(0, 0, 0, 0)
+            setSick(false)
+            return
+        }
+        val tier = StreakTier.of(s.streak)
+        val color = if (s.broken) Color.parseColor("#8B949E") else tier.color
+        streakBadge.text = if (s.broken) getString(R.string.streak_badge_broken) else getString(R.string.streak_badge_fmt, s.streak)
+        streakBadge.background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(color) }
+        streakBadge.visibility = View.VISIBLE
+        // Lingkaran warna level di sekeliling karakter (gambar sedikit dikecilkan agar lingkaran terlihat)
+        petImage.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dp(3), color)
+        }
+        petImage.setPadding(dp(5), dp(5), dp(5), dp(5))
+
+        val brokenNow = rooms.mapNotNull { it.streak }.filter { it.broken }
+        setSick(brokenNow.isNotEmpty())
+        val fresh = brokenNow.filter { it.roomId !in brokenNotified }
+        brokenNotified = brokenNow.map { it.roomId }.toSet()
+        if (notify && fresh.isNotEmpty() && chatWindowView == null && roomWindowView == null) {
+            vibrate()
+            showBubble(sickText(fresh.first()), REMINDER_BUBBLE_MS)
+        } else if (!notify && fresh.isNotEmpty()) {
+            // Baru dibuka & api sedang padam: tetap beri tahu sekali
+            mainHandler.postDelayed({ if (floatingView != null) showBubble(sickText(fresh.first()), REMINDER_BUBBLE_MS) }, 1500)
+        }
+    }
+
+    private fun sickText(s: StreakInfo): String {
+        val who = s.missed.joinToString(" & ").ifBlank { getString(R.string.streak_someone) }
+        return getString(R.string.streak_sick_fmt, who, s.chances)
+    }
+
+    /** Robot demam: warna pucat + bergoyang. */
+    private fun setSick(on: Boolean) {
+        if (on) {
+            petImage.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0.15f) })
+            if (sickAnimator == null) {
+                sickAnimator = ObjectAnimator.ofFloat(petImage, "rotation", -6f, 6f).apply {
+                    duration = 600
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    start()
+                }
+            }
+        } else {
+            petImage.colorFilter = null
+            sickAnimator?.cancel()
+            sickAnimator = null
+            petImage.rotation = 0f
+        }
+    }
+
+    /** Ketuk karakter: efek sentuh, lalu sapa Api Cinta (sekali sehari), atau buka room / Meow. */
+    private fun onPetTap() {
+        playTouchEffect()
+        if (greetCouples()) return
+        openUnreadRoomOrMeow()
+    }
+
+    /**
+     * Sapa semua room berdua yang belum disapa hari ini. true bila ada yang disapa
+     * (atau api sedang padam dan perlu dinyalakan dulu) sehingga gelembung sudah diisi.
+     */
+    private fun greetCouples(): Boolean {
+        val couples = rooms.mapNotNull { it.streak }.filter { !it.meToday }
+        if (couples.isEmpty() || greetInFlight) return false
+        // Api padam & masih ada kesempatan: minta dinyalakan dulu supaya streak tidak hilang
+        couples.firstOrNull { it.broken && it.chances > 0 }?.let {
+            wakeUp(); resetSleepTimer(); vibrate()
+            showBubble(sickText(it), REMINDER_BUBBLE_MS)
+            return true
+        }
+        greetInFlight = true
+        var pending = couples.size
+        val results = mutableListOf<StreakInfo>()
+        couples.forEach { c ->
+            RoomClient.greet(this, c.roomId) { json ->
+                StreakInfo.parse(c.roomId, c.roomName, json?.takeIf { !it.has("error") })?.let { results.add(it) }
+                if (--pending > 0) return@greet
+                greetInFlight = false
+                if (floatingView == null || results.isEmpty()) return@greet
+                val byId = results.associateBy { it.roomId }
+                rooms = rooms.map { r -> byId[r.id]?.let { r.copy(streak = it) } ?: r }
+                updateStreakUi(notify = false)
+                showGreetBubble(results.maxByOrNull { it.streak }!!)
+            }
+        }
+        wakeUp(); resetSleepTimer(); vibrate(); playCustomSound()
+        petImage.animate().scaleX(1.2f).scaleY(1.2f).setDuration(120).withEndAction {
+            petImage.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        }.start()
+        return true
+    }
+
+    private fun showGreetBubble(s: StreakInfo) {
+        val text = if (s.status == "done") {
+            val base = getString(R.string.streak_done_fmt, s.streak, s.partner)
+            if (s.streak > 0 && s.streak % 30 == 0) {
+                val t = StreakTier.of(s.streak)
+                base + "\n" + getString(R.string.streak_tier_up_fmt, t.name, t.effect)
+            } else base
+        } else {
+            getString(R.string.streak_wait_fmt, s.partner)
+        }
+        showBubble(text, REPLY_BUBBLE_MS)
+    }
+
+    /** Efek partikel di sekitar karakter sesuai level (bintang gratis sejak awal; demam = air mata). */
+    private fun playTouchEffect() {
+        val s = mainStreak()
+        val emojis = if (s?.broken == true) StreakTier.SICK else StreakTier.of(s?.streak ?: 0).emojis
+        effectView?.let { old -> try { windowManager.removeView(old) } catch (e: Exception) {} }
+        effectView = null
+        val loc = IntArray(2)
+        petImage.getLocationOnScreen(loc)
+        val size = dp(260)
+        lateinit var view: View
+        view = ParticleView(this, emojis) {
+            mainHandler.post {
+                if (effectView === view) effectView = null
+                try { windowManager.removeView(view) } catch (e: Exception) {}
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            size, size, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = loc[0] + petImage.width / 2 - size / 2
+            y = loc[1] + petImage.height / 2 - size / 2
+        }
+        try {
+            windowManager.addView(view, params)
+            effectView = view
+        } catch (e: Exception) {
+            Log.w(TAG, "Efek sentuh gagal ditampilkan", e)
+        }
+    }
+
+    private fun openStreakPage() {
+        try {
+            startActivity(Intent(this, StreakActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Log.w(TAG, "Tidak bisa membuka halaman Api Cinta", e)
+        }
+    }
+
+    // =====================================================================
     // Room chat: banyak room, gelembung berlabel room + Balas, jendela room
     // =====================================================================
 
@@ -936,7 +1116,8 @@ class FloatingPetService : Service() {
         val lastId: Long,
         val lastNick: String,
         val lastBody: String,
-        val lastMine: Boolean
+        val lastMine: Boolean,
+        val streak: StreakInfo? = null // Api Cinta (hanya room berisi tepat 2 orang)
     )
 
     /** Pesan yang sedang dibalas dari gelembung karakter. */
@@ -1003,7 +1184,8 @@ class FloatingPetService : Service() {
                     lastId = o.optLong("last_id", 0L),
                     lastNick = o.optString("last_nick").takeUnless { o.isNull("last_nick") }.orEmpty(),
                     lastBody = o.optString("last_body").takeUnless { o.isNull("last_body") }.orEmpty(),
-                    lastMine = o.optBoolean("last_mine")
+                    lastMine = o.optBoolean("last_mine"),
+                    streak = StreakInfo.parse(o.optString("id"), o.optString("name"), o.optJSONObject("streak"))
                 )
             }
             val firstLoad = !roomsLoaded
@@ -1027,6 +1209,7 @@ class FloatingPetService : Service() {
             }
             rooms = list
             updateBadge()
+            updateStreakUi(notify = !firstLoad)
             if (roomWindowView != null && roomMode == RoomMode.LIST) renderRoomWindow()
             newest?.let { showRoomBubble(it) }
         }
@@ -1925,6 +2108,9 @@ class FloatingPetService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
+        sickAnimator?.cancel()
+        effectView?.let { try { windowManager.removeView(it) } catch (e: Exception) {} }
+        effectView = null
         moveAnimator?.cancel()
         wanderAnimator?.cancel()
         mediaPlayer?.release()

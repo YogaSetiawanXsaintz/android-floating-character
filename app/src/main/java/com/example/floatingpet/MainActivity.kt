@@ -120,6 +120,9 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, AiSettingsActivity::class.java))
         }
         // Ukuran, gerak, warna, teks interaktif & pengingat -> halaman Efek & Interaksi
+        findViewById<Button>(R.id.btn_streak).setOnClickListener {
+            startActivity(Intent(this, StreakActivity::class.java))
+        }
         findViewById<Button>(R.id.btn_effects).setOnClickListener {
             startActivity(Intent(this, EffectsActivity::class.java))
         }

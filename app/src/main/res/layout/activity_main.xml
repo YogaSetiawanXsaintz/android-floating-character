@@ -91,6 +91,21 @@
         android:textSize="14sp"
         android:textStyle="bold" />
 
+    <!-- Tombol ke halaman Api Cinta (love streak berdua) -->
+    <Button
+        android:id="@+id/btn_streak"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_chat_input"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/btn_streak"
+        android:textAllCaps="false"
+        android:textColor="#FF8A3D"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
     <Button
         android:id="@+id/btn_pick"
         android:layout_width="match_parent"

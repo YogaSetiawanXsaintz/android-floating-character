@@ -146,6 +146,14 @@ object RoomClient {
     fun rename(context: Context, roomId: String, name: String, cb: (JSONObject?) -> Unit) =
         rpc("room_rename", base(context, roomId).put("p_name", name), cb)
 
+    /** Api Cinta: sapa karakter hari ini untuk room berdua ini. */
+    fun greet(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
+        rpc("streak_greet", base(context, roomId), cb)
+
+    /** Api Cinta: nyalakan lagi api yang padam kemarin (pakai 1 kesempatan). */
+    fun restore(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
+        rpc("streak_restore", base(context, roomId), cb)
+
     fun shareCode(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
         rpc("room_share_code", base(context, roomId), cb)
 

@@ -87,6 +87,21 @@
             android:padding="5dp"
             android:src="@drawable/ic_close" />
 
+        <!-- Lencana Api Cinta (mis. "🔥 30 Hari"), ketuk untuk membuka halaman Api Cinta -->
+        <TextView
+            android:id="@+id/streak_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:paddingLeft="7dp"
+            android:paddingTop="1dp"
+            android:paddingRight="7dp"
+            android:paddingBottom="1dp"
+            android:textColor="#0D1117"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <!-- Angka merah: jumlah pesan room yang belum dibaca -->
         <TextView
             android:id="@+id/pet_badge"
