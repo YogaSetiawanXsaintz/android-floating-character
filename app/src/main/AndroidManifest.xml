@@ -53,6 +53,12 @@
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Halaman Api Cinta (love streak berdua) -->
+        <activity
+            android:name=".StreakActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
         <!-- Buat / edit pengingat (3 langkah) -->
         <activity
             android:name=".ReminderEditActivity"
