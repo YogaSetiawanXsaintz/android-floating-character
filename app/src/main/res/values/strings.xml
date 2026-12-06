@@ -298,7 +298,7 @@
     <string name="streak_progress_fmt">%1$d/30 hari menuju %2$s (efek %3$s)</string>
     <string name="streak_max">Level tertinggi: Pelangi 🌈</string>
     <string name="streak_best_fmt">Rekor terbaik: %1$d hari</string>
-    <string name="streak_tiers_title">Warna & efek sentuh</string>
+    <string name="streak_tiers_title">Warna &amp; efek sentuh</string>
     <string name="streak_free"> (gratis sejak mulai)</string>
     <string-array name="rem_day_short">
         <item>Sen</item><item>Sel</item><item>Rab</item><item>Kam</item><item>Jum</item><item>Sab</item><item>Min</item>
