@@ -300,6 +300,11 @@
     <string name="streak_best_fmt">Rekor terbaik: %1$d hari</string>
     <string name="streak_tiers_title">Warna &amp; efek sentuh</string>
     <string name="streak_free"> (gratis sejak mulai)</string>
+    <string name="update_broken_title">Unduhan update rusak</string>
+    <string name="update_broken_msg">File update tidak terunduh dengan utuh (sinyal putus atau jaringan memblokir file). Coba lagi, sebaiknya pakai Wi-Fi atau jaringan lain. Bisa juga unduh lewat browser lalu pasang file YourFriends.apk dari folder Download, tanpa perlu menghapus aplikasi.</string>
+    <string name="update_retry">Coba lagi</string>
+    <string name="update_browser">Unduh lewat browser</string>
+    <string name="update_close">Tutup</string>
     <string-array name="rem_day_short">
         <item>Sen</item><item>Sel</item><item>Rab</item><item>Kam</item><item>Jum</item><item>Sab</item><item>Min</item>
     </string-array>

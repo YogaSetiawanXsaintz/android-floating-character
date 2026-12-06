@@ -39,6 +39,7 @@ class UpdateChecker(private val activity: AppCompatActivity) {
     private val prefs = activity.getSharedPreferences(FloatingPetService.PREFS_NAME, Context.MODE_PRIVATE)
     private var downloadCall: Call? = null
     private var pendingInstall: File? = null
+    private var offerShowing = false
 
     /** manual = true dari tombol "Cek update" (selalu cek & beri tahu hasilnya). */
     fun check(manual: Boolean) {
@@ -93,6 +94,8 @@ class UpdateChecker(private val activity: AppCompatActivity) {
     }
 
     private fun offer(r: Release) {
+        if (offerShowing || downloadCall != null) return // cegah kotak update / unduhan dobel
+        offerShowing = true
         val notes = r.notes.lines().filter { it.isNotBlank() }.take(8).joinToString("\n")
         AlertDialog.Builder(activity)
             .setTitle(R.string.update_title)
@@ -102,11 +105,13 @@ class UpdateChecker(private val activity: AppCompatActivity) {
             )
             .setNegativeButton(R.string.update_later) { _, _ -> prefs.edit().putInt(KEY_SKIP, r.code).apply() }
             .setPositiveButton(R.string.update_now) { _, _ -> download(r) }
+            .setOnDismissListener { offerShowing = false }
             .show()
     }
 
     /** Unduh APK ke cache aplikasi sambil menampilkan kemajuan. */
     private fun download(r: Release) {
+        if (downloadCall != null) return // sudah ada unduhan berjalan
         val dp = activity.resources.displayMetrics.density
         val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
         val label = TextView(activity).apply { text = activity.getString(R.string.update_downloading_size, mb(r.size)) }
@@ -126,45 +131,82 @@ class UpdateChecker(private val activity: AppCompatActivity) {
         val dir = File(activity.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() } // buang APK lama
         val out = File(dir, "YourFriends-${r.code}.apk")
+        val part = File(dir, "YourFriends-${r.code}.part") // ditulis dulu ke file sementara
         val call = http.newCall(Request.Builder().url(r.apkUrl).header("User-Agent", "YourFriends-App").build())
         downloadCall = call
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 main.post {
+                    downloadCall = null
                     dialog.dismiss()
-                    if (!call.isCanceled() && alive()) toast(R.string.update_failed)
+                    if (!call.isCanceled() && alive()) showBroken(r)
                 }
             }
 
             override fun onResponse(call: Call, response: Response) {
-                val ok = response.use { resp ->
-                    val body = resp.body
-                    if (!resp.isSuccessful || body == null) return@use false
-                    val total = body.contentLength().takeIf { it > 0 } ?: r.size
-                    body.byteStream().use { input ->
-                        out.outputStream().use { o ->
-                            val buf = ByteArray(64 * 1024)
-                            var done = 0L
-                            var lastPct = -1
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                o.write(buf, 0, n)
-                                done += n
-                                val pct = if (total > 0) (done * 100 / total).toInt() else 0
-                                if (pct != lastPct) { lastPct = pct; main.post { bar.progress = pct } }
+                val ok = try {
+                    response.use { resp ->
+                        val body = resp.body
+                        if (!resp.isSuccessful || body == null) return@use false
+                        val total = body.contentLength().takeIf { it > 0 } ?: r.size
+                        body.byteStream().use { input ->
+                            part.outputStream().use { o ->
+                                val buf = ByteArray(64 * 1024)
+                                var done = 0L
+                                var lastPct = -1
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    o.write(buf, 0, n)
+                                    done += n
+                                    val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                                    if (pct != lastPct) { lastPct = pct; main.post { bar.progress = pct } }
+                                }
                             }
                         }
+                        part.renameTo(out)
                     }
-                    true
+                } catch (e: Exception) {
+                    false // sinyal putus di tengah jalan, dll.
                 }
+                // Pastikan file utuh & benar-benar APK Your Friends sebelum diserahkan ke Android
+                val valid = ok && isValidApk(out, r.size)
                 main.post {
+                    downloadCall = null
                     dialog.dismiss()
                     if (!alive()) return@post
-                    if (ok) install(out) else toast(R.string.update_failed)
+                    if (valid) install(out) else { out.delete(); part.delete(); showBroken(r) }
                 }
             }
         })
+    }
+
+    /** Cek ukuran, tanda "PK" (format zip), dan isi paket (nama aplikasi harus sama). */
+    private fun isValidApk(file: File, expectedSize: Long): Boolean {
+        if (!file.exists() || file.length() < 100_000) return false
+        if (expectedSize > 0 && file.length() != expectedSize) return false
+        val head = ByteArray(2)
+        file.inputStream().use { if (it.read(head) != 2) return false }
+        if (head[0] != 'P'.code.toByte() || head[1] != 'K'.code.toByte()) return false
+        val info = try { activity.packageManager.getPackageArchiveInfo(file.path, 0) } catch (e: Exception) { null }
+        return info != null && info.packageName == activity.packageName
+    }
+
+    /** Unduhan gagal / rusak: tawarkan coba lagi atau unduh lewat browser. */
+    private fun showBroken(r: Release) {
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.update_broken_title)
+            .setMessage(R.string.update_broken_msg)
+            .setNeutralButton(R.string.update_close, null)
+            .setNegativeButton(R.string.update_browser) { _, _ ->
+                try {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BROWSER_URL)))
+                } catch (e: Exception) {
+                    toast(R.string.update_failed)
+                }
+            }
+            .setPositiveButton(R.string.update_retry) { _, _ -> download(r) }
+            .show()
     }
 
     /** Buka layar pasang Android. Android 8+ perlu izin "Pasang aplikasi tak dikenal" sekali. */
@@ -211,6 +253,8 @@ class UpdateChecker(private val activity: AppCompatActivity) {
     companion object {
         private const val LATEST_API =
             "https://api.github.com/repos/YogaSetiawanXsaintz/android-floating-character/releases/latest"
+        private const val BROWSER_URL =
+            "https://github.com/YogaSetiawanXsaintz/android-floating-character/releases/latest/download/YourFriends.apk"
         private const val KEY_LAST_CHECK = "update_last_check"
         private const val KEY_SKIP = "update_skip_code"
         private const val AUTO_CHECK_EVERY_MS = 3 * 60 * 60 * 1000L // cek otomatis paling sering 3 jam sekali
