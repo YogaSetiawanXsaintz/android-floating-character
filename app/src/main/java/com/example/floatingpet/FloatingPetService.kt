@@ -225,6 +225,10 @@ class FloatingPetService : Service() {
             ACTION_RELOAD_IMAGE -> if (::petImage.isInitialized) loadPetImage()
             // Dipanggil saat slider ukuran digeser di MainActivity sambil service berjalan
             ACTION_UPDATE_SIZE -> if (::petImage.isInitialized) applyPetSize()
+            // Dibuka dari notifikasi pesan room
+            ACTION_OPEN_ROOM -> intent.getStringExtra(EXTRA_ROOM_ID)?.let { id ->
+                mainHandler.post { if (floatingView != null) openRoomWindow(id) }
+            }
         }
         return START_STICKY
     }
@@ -1450,6 +1454,7 @@ class FloatingPetService : Service() {
 
     /** Masuk ke isi satu room. */
     private fun enterRoom(roomId: String) {
+        NotifyCenter.clearRoom(this, roomId) // notifikasi pesan room ini sudah tidak perlu
         selectRoom(roomId)
         markRoomSeen(roomId)
         showRoomMode(RoomMode.CHAT)
@@ -2714,6 +2719,8 @@ class FloatingPetService : Service() {
         }
         const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
         const val ACTION_UPDATE_SIZE = "com.example.floatingpet.ACTION_UPDATE_SIZE"
+        const val ACTION_OPEN_ROOM = "com.example.floatingpet.ACTION_OPEN_ROOM"
+        const val EXTRA_ROOM_ID = "room_id"
 
         // Slider ukuran: 50 (kecil) - 300 (besar), default 150; 100% = 84dp
         const val MIN_PET_SIZE = 50

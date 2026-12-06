@@ -17,6 +17,19 @@
     android:paddingTop="16dp"
     android:paddingBottom="24dp">
 
+    <!-- Banner "Update tersedia" (muncul hanya bila ada versi baru) -->
+    <TextView
+        android:id="@+id/tv_update_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_chat_input"
+        android:padding="12dp"
+        android:textColor="#00E5FF"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <!-- Preview karakter aktif (PNG/GIF kustom dari galeri, atau default) -->
     <ImageView
         android:id="@+id/img_preview"
@@ -103,6 +116,21 @@
         android:text="@string/btn_streak"
         android:textAllCaps="false"
         android:textColor="#FF8A3D"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <!-- Tombol ke Pengaturan notifikasi -->
+    <Button
+        android:id="@+id/btn_notif"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_chat_input"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/btn_notif"
+        android:textAllCaps="false"
+        android:textColor="#00E5FF"
         android:textSize="14sp"
         android:textStyle="bold" />
 
