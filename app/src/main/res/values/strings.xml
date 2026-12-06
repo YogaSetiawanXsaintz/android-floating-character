@@ -5,17 +5,17 @@
     <string name="status_granted">Izin overlay: AKTIF</string>
     <string name="status_not_granted">Izin overlay: belum diberikan</string>
     <string name="btn_grant_permission">Beri Izin &amp; Tampilkan</string>
-    <string name="btn_show_pet">Tampilkan Hewan</string>
-    <string name="btn_stop_pet">Hentikan Hewan</string>
+    <string name="btn_show_pet">Tampilkan Karakter</string>
+    <string name="btn_stop_pet">Hentikan Karakter</string>
     <string name="btn_pick_character">Pilih Karakter Baru</string>
     <string name="pick_saved">Karakter baru tersimpan! Karakter melayang otomatis memakainya.</string>
     <string name="pick_failed">Gagal menyimpan gambar</string>
     <string name="pick_not_image">File yang dipilih bukan gambar</string>
-    <string name="permission_hint">Aktifkan opsi \"Tampilan di atas aplikasi lain\" agar hewan bisa melayang.</string>
+    <string name="permission_hint">Aktifkan opsi \"Tampilan di atas aplikasi lain\" agar karakter bisa melayang.</string>
     <string name="pet_started">Karakter melayang aktif. Geser &amp; tap dia!</string>
-    <string name="pet_stopped">Hewan peliharaan dihentikan</string>
+    <string name="pet_stopped">Karakter dihentikan</string>
     <string name="meow_text">Meow!</string>
-    <string name="pet_desc">Hewan peliharaan melayang</string>
+    <string name="pet_desc">Karakter melayang</string>
     <string name="close_desc">Tutup</string>
     <string name="how_to_hint">Tips: tekan lama kucing untuk Chat AI. Tombol: ganti gambar/GIF &amp; suara tap. Saat melayang: geser untuk memindahkan, tap untuk \"Meow!\", diam 5 menit = tidur (Zzz), tekan X untuk menutup.</string>
     <!-- Fitur Ganti Suara -->
@@ -132,7 +132,7 @@
     <string name="room_err_too_fast">Pelan-pelan, terlalu banyak pesan. Coba lagi sebentar.</string>
     <string name="room_err_not_member">Room sudah dihapus atau kamu sudah tidak di dalamnya</string>
     <string name="room_err_generic">Room sedang bermasalah, coba lagi nanti</string>
-    <string name="chat_hint">Tanya kucingmu...</string>
+    <string name="chat_hint">Tanyakan karaktermu...</string>
     <string name="send_desc">Kirim</string>
     <string name="thinking_text">Sedang berpikir...</string>
     <string name="chat_failed">Ups... jaringannya error. Meong!</string>
@@ -312,4 +312,23 @@
         <item>Minum air putih</item><item>Minum obat</item><item>Sholat</item>
         <item>Istirahat mata</item><item>Belajar</item><item>Olahraga</item>
     </string-array>
+    <!-- Papan Tulis Bersama, Rindu & Hemat Baterai -->
+    <string name="tab_board">Papan</string>
+    <string name="board_title">Papan Tulis Kecil</string>
+    <string name="board_to_fmt">Untuk %1$s</string>
+    <string name="board_to_switch_fmt">Untuk %1$s · ketuk untuk ganti</string>
+    <string name="board_hint">Tulis pesan singkat… (mis. Beli susu ya pulang kerja)</string>
+    <string name="board_clear">Hapus coretan</string>
+    <string name="board_send">Kirim ke papan pasangan</string>
+    <string name="board_empty">Coret atau tulis sesuatu dulu ya</string>
+    <string name="board_sent_fmt">Coretan terkirim ke %1$s ✏️</string>
+    <string name="board_new_fmt">%1$s menulis di papan ✏️</string>
+    <string name="board_from_fmt">dari %1$s · ketuk untuk tutup</string>
+    <string name="board_note_desc">Coretan dari pasangan</string>
+    <string name="board_too_big">Coretan terlalu penuh, hapus sebagian dulu</string>
+    <string name="board_no_couple">Papan tulis butuh room berdua dulu (buat atau gabung room dengan pasanganmu)</string>
+    <string name="miss_desc">Kirim rindu ke pasangan</string>
+    <string name="miss_sign">Pacarmu kangen nih, jangan diem aja.</string>
+    <string name="miss_from_fmt">(dari %1$s ♥)</string>
+    <string name="miss_sent_fmt">Rindu terkirim ke %1$s ♥</string>
 </resources>

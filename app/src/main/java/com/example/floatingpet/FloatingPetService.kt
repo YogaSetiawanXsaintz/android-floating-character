@@ -6,9 +6,14 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.PowerManager
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -48,6 +53,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.gif.GifDrawable
 import com.bumptech.glide.signature.ObjectKey
 import okhttp3.Call
 import okhttp3.Callback
@@ -68,7 +74,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Service yang menampilkan karakter hewan melayang di atas aplikasi lain
+ * Service yang menampilkan karakter melayang di atas aplikasi lain
  * menggunakan WindowManager + TYPE_APPLICATION_OVERLAY.
  *
  * Fitur:
@@ -92,6 +98,12 @@ import kotlin.random.Random
  * - Saat Chat AI dibuka, karakter otomatis naik ke atas zona keyboard agar tidak
  *   tertutup keyboard, lalu kembali ke posisi semula saat chat ditutup.
  * - Auto-sleep: 5 menit tanpa sentuhan -> tampil "Zzz..." + gambar meredup.
+ * - Papan Tulis Bersama: tekan lama karakter -> tab "Papan" (bila punya room berdua),
+ *   coretan & pesan singkat muncul di dekat karakter pasangan.
+ * - Rindu: tombol hati di bawah karakter -> HP pasangan bergetar dengan pola detak
+ *   jantung dan karakternya bangun membawa papan "Pacarmu kangen nih...".
+ * - Hemat baterai: cek server makin jarang saat karakter tidur / layar mati / mode
+ *   hemat daya, gerak sendiri & animasi GIF berhenti saat tidak perlu.
  */
 class FloatingPetService : Service() {
 
@@ -110,6 +122,31 @@ class FloatingPetService : Service() {
     private var greetInFlight = false
 
     private lateinit var roomActions: View
+
+    // ===== Papan Tulis Bersama & Rindu =====
+    private lateinit var noteCard: View
+    private lateinit var noteImage: ImageView
+    private lateinit var noteText: TextView
+    private lateinit var noteFrom: TextView
+    private lateinit var missButton: TextView
+    private var boardWindowView: View? = null
+    private var boardView: BoardView? = null
+    private var boardTargetIdx = 0
+    private var boardSending = false
+    private val boardKnownNote = mutableMapOf<String, Long>() // id room -> id coretan terakhir yang sudah tampil
+    private val boardKnownMiss = mutableMapOf<String, Long>() // id room -> id rindu terakhir yang sudah diterima
+    private var missSending = false
+
+    // ===== Hemat baterai =====
+    private var screenOn = true
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> onScreenChanged(false)
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> onScreenChanged(true)
+            }
+        }
+    }
 
     // ===== Room chat (banyak room) =====
     private var rooms = listOf<RoomInfo>()
@@ -212,6 +249,13 @@ class FloatingPetService : Service() {
         }
         root.findViewById<View>(R.id.btn_bubble_open).setOnClickListener { bubbleTarget?.let { openRoomWindow(it.roomId) } }
         root.findViewById<View>(R.id.btn_bubble_reply).setOnClickListener { replyFromBubble() }
+        noteCard = root.findViewById(R.id.note_card)
+        noteImage = root.findViewById(R.id.note_image)
+        noteText = root.findViewById(R.id.note_text)
+        noteFrom = root.findViewById(R.id.note_from)
+        noteCard.setOnClickListener { noteCard.visibility = View.GONE }
+        missButton = root.findViewById(R.id.btn_miss)
+        missButton.setOnClickListener { sendMiss() }
         val closeButton = root.findViewById<ImageView>(R.id.btn_close)
 
         // 2. Siapkan parameter window overlay
@@ -280,6 +324,8 @@ class FloatingPetService : Service() {
         scheduleWander()
         // 8. Room chat: cek pesan baru dari semua room secara berkala
         mainHandler.post(roomPollRunnable)
+        // 9. Hemat baterai: tahu kapan layar mati / nyala
+        registerScreenReceiver()
         isRunning = true
         instance = this
     }
@@ -879,6 +925,7 @@ class FloatingPetService : Service() {
     private fun showBubble(text: CharSequence, autoHideMs: Long) {
         stopWander() // gelembung muncul -> berhenti bergerak agar posisi tidak kacau
         wakeUp()
+        resetSignStyle()
         applyBubbleStyle(this, meowBubble) // warna gelembung & teks dari menu Efek & Interaksi
         meowBubble.animate().cancel()
         meowBubble.text = text
@@ -909,7 +956,7 @@ class FloatingPetService : Service() {
 
     private fun resetSleepTimer() {
         mainHandler.removeCallbacks(sleepRunnable)
-        mainHandler.postDelayed(sleepRunnable, SLEEP_TIMEOUT_MS)
+        mainHandler.postDelayed(sleepRunnable, if (isBatterySaving()) SLEEP_TIMEOUT_SAVER_MS else SLEEP_TIMEOUT_MS)
     }
 
     private val sleepRunnable = Runnable {
@@ -917,6 +964,7 @@ class FloatingPetService : Service() {
         meowBubble.animate().cancel()
         meowBubble.text = sleepText(this)
         roomActions.visibility = View.GONE
+        resetSignStyle()
         applyBubbleStyle(this, meowBubble)
         meowBubble.visibility = View.VISIBLE
         meowBubble.alpha = 1f
@@ -924,6 +972,8 @@ class FloatingPetService : Service() {
         meowBubble.scaleY = 1f
         // Gambar meredup sebagai tanda sedang tidur
         petImage.animate().alpha(0.55f).setDuration(400).start()
+        // Hemat baterai: animasi GIF berhenti saat tidur
+        updateGifAnimation()
     }
 
     /** Bangunkan karakter: gambar kembali normal & jelas (gelembung ditangani pemanggil). */
@@ -931,6 +981,7 @@ class FloatingPetService : Service() {
         if (!isSleeping) return
         isSleeping = false
         petImage.animate().alpha(1f).setDuration(200).start()
+        updateGifAnimation()
     }
 
     // =====================================================================
@@ -1117,7 +1168,10 @@ class FloatingPetService : Service() {
         val lastNick: String,
         val lastBody: String,
         val lastMine: Boolean,
-        val streak: StreakInfo? = null // Api Cinta (hanya room berisi tepat 2 orang)
+        val streak: StreakInfo? = null, // Api Cinta (hanya room berisi tepat 2 orang)
+        val noteId: Long = 0L,          // id coretan terbaru dari orang lain
+        val missId: Long = 0L,          // id rindu terbaru dari orang lain
+        val missNick: String = ""
     )
 
     /** Pesan yang sedang dibalas dari gelembung karakter. */
@@ -1148,14 +1202,17 @@ class FloatingPetService : Service() {
         }
         view.findViewById<View>(R.id.tab_ai).setOnClickListener { editText.requestFocus() }
         view.findViewById<View>(R.id.tab_room).setOnClickListener { openRoomWindow(null) }
+        // Tab "Papan": buka Papan Tulis Kecil (hanya untuk room berdua)
+        view.findViewById<View>(R.id.tab_board).setOnClickListener { openBoard() }
     }
 
     private val roomPollRunnable = object : Runnable {
         override fun run() {
             pollRoomList()
             if (isRoomOpen(openRoomId)) fetchOpenRoom()
-            // Lebih sering saat jendela room terbuka
-            mainHandler.postDelayed(this, if (roomWindowView != null) ROOM_POLL_OPEN_MS else ROOM_POLL_MS)
+            updateGifAnimation()
+            // Lebih sering saat jendela room terbuka, makin jarang saat tidur / layar mati / hemat daya
+            mainHandler.postDelayed(this, pollDelay())
         }
     }
 
@@ -1185,7 +1242,10 @@ class FloatingPetService : Service() {
                     lastNick = o.optString("last_nick").takeUnless { o.isNull("last_nick") }.orEmpty(),
                     lastBody = o.optString("last_body").takeUnless { o.isNull("last_body") }.orEmpty(),
                     lastMine = o.optBoolean("last_mine"),
-                    streak = StreakInfo.parse(o.optString("id"), o.optString("name"), o.optJSONObject("streak"))
+                    streak = StreakInfo.parse(o.optString("id"), o.optString("name"), o.optJSONObject("streak")),
+                    noteId = o.optLong("note_id", 0L),
+                    missId = o.optLong("miss_id", 0L),
+                    missNick = o.optString("miss_nick").takeUnless { o.isNull("miss_nick") }.orEmpty()
                 )
             }
             val firstLoad = !roomsLoaded
@@ -1211,7 +1271,8 @@ class FloatingPetService : Service() {
             updateBadge()
             updateStreakUi(notify = !firstLoad)
             if (roomWindowView != null && roomMode == RoomMode.LIST) renderRoomWindow()
-            newest?.let { showRoomBubble(it) }
+            val boardShown = handleBoardUpdates(list, firstLoad)
+            if (!boardShown) newest?.let { showRoomBubble(it) }
         }
     }
 
@@ -1931,6 +1992,385 @@ class FloatingPetService : Service() {
     }
 
     // =====================================================================
+    // Papan Tulis Bersama & Notifikasi Rindu (hanya untuk room berdua)
+    // =====================================================================
+
+    /** Room berisi tepat 2 orang (pasangan). */
+    private fun couples(): List<RoomInfo> = rooms.filter { it.streak != null }
+
+    private fun partnerName(r: RoomInfo): String = r.streak?.partner?.takeIf { it.isNotBlank() } ?: r.name
+
+    private fun boardSeenPrefs(): JSONObject = try {
+        JSONObject(getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_BOARD_SEEN, null) ?: "{}")
+    } catch (e: Exception) {
+        JSONObject()
+    }
+
+    private fun saveBoardSeen(roomId: String, noteId: Long) {
+        val seen = boardSeenPrefs()
+        if (seen.optLong(roomId, 0L) >= noteId) return
+        seen.put(roomId, noteId)
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(KEY_BOARD_SEEN, seen.toString()).apply()
+    }
+
+    /**
+     * Dipanggil setiap room_list datang. Server hanya mengirim ID coretan & rindu terbaru
+     * (bukan isinya), jadi data polling tetap kecil. Isi coretan diambil sekali saja saat
+     * ID-nya berubah. true bila gelembung rindu sudah ditampilkan.
+     */
+    private fun handleBoardUpdates(list: List<RoomInfo>, firstLoad: Boolean): Boolean {
+        missButton.visibility = if (list.any { it.streak != null }) View.VISIBLE else View.GONE
+        var shown = false
+        val seen = boardSeenPrefs()
+        list.filter { it.streak != null }.forEach { r ->
+            // Rindu baru dari pasangan
+            val prevMiss = boardKnownMiss[r.id]
+            if (!firstLoad && prevMiss != null && r.missId > prevMiss && !shown) {
+                onMissReceived(r)
+                shown = true
+            }
+            boardKnownMiss[r.id] = maxOf(prevMiss ?: 0L, r.missId)
+
+            // Coretan baru dari pasangan (yang belum pernah tampil di HP ini)
+            val prevNote = boardKnownNote[r.id] ?: seen.optLong(r.id, 0L)
+            if (r.noteId > prevNote) fetchNote(r, notify = !firstLoad)
+            boardKnownNote[r.id] = maxOf(prevNote, r.noteId)
+        }
+        val ids = list.map { it.id }.toSet()
+        boardKnownMiss.keys.retainAll(ids)
+        boardKnownNote.keys.retainAll(ids)
+        return shown
+    }
+
+    private fun fetchNote(r: RoomInfo, notify: Boolean) {
+        RoomClient.latestNote(this, r.id) { json ->
+            if (floatingView == null || json == null || json.has("error")) return@latestNote
+            val id = json.optLong("id", 0L)
+            if (id <= 0L) return@latestNote
+            val nick = json.optString("nick").ifBlank { partnerName(r) }
+            val body = json.optString("body").takeUnless { json.isNull("body") }.orEmpty()
+            val strokes = json.optString("strokes").takeUnless { json.isNull("strokes") }.orEmpty()
+            showNote(nick, body, strokes)
+            saveBoardSeen(r.id, id)
+            if (notify && chatWindowView == null && boardWindowView == null) {
+                vibrate()
+                showBubble(getString(R.string.board_new_fmt, nick), ROOM_BUBBLE_MS)
+            }
+        }
+    }
+
+    /** Tampilkan coretan / pesan singkat pasangan di kertas kuning dekat karakter. */
+    private fun showNote(nick: String, body: String, strokes: String) {
+        val bmp = BoardView.render(strokes, dp(BOARD_PREVIEW_DP))
+        if (bmp != null) {
+            noteImage.setImageBitmap(bmp)
+            noteImage.visibility = View.VISIBLE
+        } else {
+            noteImage.setImageDrawable(null)
+            noteImage.visibility = View.GONE
+        }
+        noteText.text = body
+        noteText.visibility = if (body.isNotBlank()) View.VISIBLE else View.GONE
+        noteFrom.text = getString(R.string.board_from_fmt, nick)
+        stopWander()
+        noteCard.visibility = View.VISIBLE
+    }
+
+    /** Rindu masuk: getar pola detak jantung + karakter bangun membawa papan. */
+    private fun onMissReceived(r: RoomInfo) {
+        wakeUp()
+        resetSleepTimer()
+        vibrateMiss()
+        val nick = r.missNick.ifBlank { partnerName(r) }
+        showBubble(getString(R.string.miss_sign) + "\n" + getString(R.string.miss_from_fmt, nick), MISS_SIGN_MS)
+        // Gelembung diubah jadi papan kayu
+        meowBubble.background = GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setColor(Color.parseColor("#C98A4E"))
+            setStroke(dp(2), Color.parseColor("#8A5524"))
+        }
+        meowBubble.setTextColor(Color.parseColor("#FFF8EA"))
+        bubbleIsSign = true
+        petImage.animate().scaleX(1.25f).scaleY(1.25f).setDuration(140).withEndAction {
+            petImage.animate().scaleX(1f).scaleY(1f).setDuration(140).withEndAction {
+                petImage.animate().scaleX(1.15f).scaleY(1.15f).setDuration(120).withEndAction {
+                    petImage.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                }.start()
+            }.start()
+        }.start()
+    }
+
+    private var bubbleIsSign = false
+
+    /** Kembalikan gelembung ke tampilan biasa setelah dipakai sebagai papan rindu. */
+    private fun resetSignStyle() {
+        if (!bubbleIsSign) return
+        bubbleIsSign = false
+        meowBubble.setBackgroundResource(R.drawable.bg_meow_bubble)
+        meowBubble.setTextColor(getColor(R.color.brown_dark))
+    }
+
+    /** Getar khusus rindu (selalu aktif, terpisah dari setelan getar saat disentuh). */
+    private fun vibrateMiss() {
+        try {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(VIBRATOR_SERVICE) as Vibrator
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createWaveform(MISS_PATTERN, -1))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(MISS_PATTERN, -1)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Getar rindu gagal", e)
+        }
+    }
+
+    /** Tombol hati: kirim rindu ke semua room berdua. */
+    private fun sendMiss() {
+        wakeUp()
+        resetSleepTimer()
+        val targets = couples()
+        if (targets.isEmpty()) {
+            roomToast(getString(R.string.board_no_couple))
+            return
+        }
+        if (missSending) return
+        missSending = true
+        missButton.animate().scaleX(1.35f).scaleY(1.35f).setDuration(140).withEndAction {
+            missButton.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+        }.start()
+        vibrate()
+        var pending = targets.size
+        val sentTo = mutableListOf<String>()
+        var lastError: JSONObject? = null
+        targets.forEach { r ->
+            RoomClient.sendMiss(this, r.id) cb@{ json ->
+                if (json != null && !json.has("error")) sentTo.add(partnerName(r)) else lastError = json
+                if (--pending > 0) return@cb
+                missSending = false
+                if (floatingView == null) return@cb
+                if (sentTo.isNotEmpty()) {
+                    showBubble(getString(R.string.miss_sent_fmt, sentTo.joinToString(" & ")), ROOM_SENT_BUBBLE_MS)
+                } else {
+                    roomToast(RoomClient.errorText(this, lastError))
+                }
+            }
+        }
+    }
+
+    /** Buka Papan Tulis Kecil (window overlay terpisah, bisa diketik). */
+    @SuppressLint("InflateParams", "ClickableViewAccessibility")
+    private fun openBoard() {
+        if (boardWindowView != null) return
+        val targets = couples()
+        if (targets.isEmpty()) {
+            roomToast(getString(R.string.board_no_couple))
+            return
+        }
+        stopWander()
+        wakeUp()
+        resetSleepTimer()
+        closeChatInput()
+        if (boardTargetIdx >= targets.size) boardTargetIdx = 0
+
+        val view = LayoutInflater.from(this).inflate(R.layout.floating_board, null)
+        val board = BoardView(this).apply { onTouched = { resetSleepTimer() } }
+        view.findViewById<ViewGroup>(R.id.board_holder).addView(
+            board, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+
+        // Tujuan: nama pasangan (ketuk untuk ganti bila punya lebih dari satu room berdua)
+        val targetText = view.findViewById<TextView>(R.id.board_target)
+        fun renderTarget() {
+            val name = partnerName(targets[boardTargetIdx])
+            targetText.text = if (targets.size > 1) getString(R.string.board_to_switch_fmt, name)
+            else getString(R.string.board_to_fmt, name)
+        }
+        renderTarget()
+        if (targets.size > 1) targetText.setOnClickListener {
+            boardTargetIdx = (boardTargetIdx + 1) % targets.size
+            renderTarget()
+        }
+
+        // Pilihan warna pena
+        val colorRow = view.findViewById<LinearLayout>(R.id.board_colors)
+        val swatches = mutableListOf<View>()
+        fun paintSwatch(v: View, color: Int, selected: Boolean) {
+            v.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke(dp(if (selected) 3 else 1), Color.parseColor(if (selected) "#FFFFFF" else "#30363D"))
+            }
+        }
+        PEN_COLORS.forEachIndexed { i, hex ->
+            val color = Color.parseColor(hex)
+            val sw = View(this)
+            paintSwatch(sw, color, i == 0)
+            sw.setOnClickListener {
+                board.penColor = color
+                swatches.forEachIndexed { j, other -> paintSwatch(other, Color.parseColor(PEN_COLORS[j]), j == i) }
+            }
+            swatches.add(sw)
+            colorRow.addView(sw, i, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(8) })
+        }
+        board.penColor = Color.parseColor(PEN_COLORS[0])
+
+        val et = view.findViewById<EditText>(R.id.board_text)
+        view.findViewById<View>(R.id.board_clear).setOnClickListener { board.clear() }
+        view.findViewById<View>(R.id.board_close).setOnClickListener { closeBoard() }
+        view.findViewById<View>(R.id.board_send).setOnClickListener { sendBoard() }
+        et.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) { sendBoard(); true } else false
+        }
+        et.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_BACK) { closeBoard(); true } else false
+        }
+
+        // Focusable (agar bisa mengetik), sentuhan di luar papan tetap diteruskan ke aplikasi lain
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.CENTER
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+        }
+        try {
+            windowManager.addView(view, params)
+            boardWindowView = view
+            boardView = board
+        } catch (e: Exception) {
+            Log.w(TAG, "Papan tulis gagal dibuka", e)
+        }
+    }
+
+    private fun closeBoard() {
+        val view = boardWindowView ?: return
+        try {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(view.windowToken, 0)
+        } catch (e: Exception) {}
+        try { windowManager.removeView(view) } catch (e: Exception) {}
+        boardWindowView = null
+        boardView = null
+    }
+
+    private fun sendBoard() {
+        val view = boardWindowView ?: return
+        val board = boardView ?: return
+        val targets = couples()
+        if (targets.isEmpty()) {
+            closeBoard()
+            roomToast(getString(R.string.board_no_couple))
+            return
+        }
+        val target = targets[boardTargetIdx.coerceIn(0, targets.size - 1)]
+        val et = view.findViewById<EditText>(R.id.board_text)
+        val text = et.text.toString().trim()
+        val strokes = board.encode()
+        if (text.isEmpty() && strokes.isEmpty()) {
+            roomToast(getString(R.string.board_empty))
+            return
+        }
+        if (strokes.length > 12_000) {
+            roomToast(getString(R.string.board_too_big))
+            return
+        }
+        if (boardSending) return
+        boardSending = true
+        val sendBtn = view.findViewById<View>(R.id.board_send)
+        sendBtn.alpha = 0.5f
+        RoomClient.sendNote(this, target.id, text, strokes) { json ->
+            boardSending = false
+            sendBtn.alpha = 1f
+            if (floatingView == null) return@sendNote
+            val err = json?.optString("error").orEmpty()
+            when {
+                json != null && err.isEmpty() -> {
+                    closeBoard()
+                    showBubble(getString(R.string.board_sent_fmt, partnerName(target)), ROOM_SENT_BUBBLE_MS)
+                }
+                err == "not_member" || err == "room_gone" -> { closeBoard(); handleRoomGone(target.id) }
+                else -> roomToast(RoomClient.errorText(this, json))
+            }
+        }
+    }
+
+    // =====================================================================
+    // Hemat baterai
+    // =====================================================================
+
+    /** Mode hemat daya Android menyala, atau baterai <= 20% dan tidak sedang dicas. */
+    private fun isBatterySaving(): Boolean = try {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
+        val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        pm.isPowerSaveMode || (pct in 1..LOW_BATTERY_PCT && !bm.isCharging)
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Jeda cek server: makin jarang saat tidak dibutuhkan. */
+    private fun pollDelay(): Long = when {
+        !screenOn -> ROOM_POLL_SCREEN_OFF_MS
+        roomWindowView != null || boardWindowView != null -> ROOM_POLL_OPEN_MS
+        isBatterySaving() -> ROOM_POLL_SAVER_MS
+        isSleeping -> ROOM_POLL_SLEEP_MS
+        else -> ROOM_POLL_MS
+    }
+
+    /** GIF karakter hanya bergerak saat layar nyala, karakter bangun & tidak mode hemat. */
+    private fun updateGifAnimation() {
+        if (!::petImage.isInitialized) return
+        val gif = petImage.drawable as? GifDrawable ?: return
+        val shouldRun = screenOn && !isSleeping && !isBatterySaving()
+        if (shouldRun && !gif.isRunning) gif.start()
+        else if (!shouldRun && gif.isRunning) gif.stop()
+    }
+
+    private fun registerScreenReceiver() {
+        screenOn = try { (getSystemService(POWER_SERVICE) as PowerManager).isInteractive } catch (e: Exception) { true }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(screenReceiver, filter)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Tidak bisa memantau layar", e)
+        }
+    }
+
+    /** Layar mati: berhenti bergerak & cek server tiap 1 menit saja. Layar nyala: langsung cek. */
+    private fun onScreenChanged(on: Boolean) {
+        if (screenOn == on || floatingView == null) return
+        screenOn = on
+        mainHandler.removeCallbacks(roomPollRunnable)
+        if (on) {
+            mainHandler.post(roomPollRunnable)
+            scheduleWander()
+        } else {
+            stopWander()
+            mainHandler.removeCallbacks(wanderRunnable)
+            mainHandler.postDelayed(roomPollRunnable, ROOM_POLL_SCREEN_OFF_MS)
+        }
+        updateGifAnimation()
+    }
+
+    // =====================================================================
     // Fitur Gerak Sendiri: sesekali jalan pelan ke kiri-kanan / lompat kecil
     // =====================================================================
 
@@ -1952,6 +2392,8 @@ class FloatingPetService : Service() {
     private fun canWander(): Boolean =
         floatingView != null &&
             isAutoMoveEnabled() &&
+            screenOn &&
+            !isBatterySaving() &&
             !isTouching &&
             !isSleeping &&
             chatWindowView == null &&
@@ -2108,6 +2550,8 @@ class FloatingPetService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
+        try { unregisterReceiver(screenReceiver) } catch (e: Exception) {}
+        closeBoard()
         sickAnimator?.cancel()
         effectView?.let { try { windowManager.removeView(it) } catch (e: Exception) {} }
         effectView = null
@@ -2182,6 +2626,7 @@ class FloatingPetService : Service() {
         const val KEY_VIBRATE = "vibrate_on_touch"
         const val KEY_TOUCH_SOUND = "sound_on_touch"
         const val KEY_VIBRATE_PROMPTED = "vibrate_prompted"
+        const val KEY_BOARD_SEEN = "board_seen_notes" // {roomId: id coretan terakhir yang sudah tampil}
 
         /** Sifat AI yang diisi pengguna; kosong -> sifat bawaan. */
         fun aiTraits(context: android.content.Context): String =
@@ -2278,6 +2723,15 @@ class FloatingPetService : Service() {
 
         // Auto-sleep: 5 menit tanpa sentuhan
         private const val SLEEP_TIMEOUT_MS = 5 * 60 * 1000L
+        private const val SLEEP_TIMEOUT_SAVER_MS = 60 * 1000L     // mode hemat: tidur setelah 1 menit
+        private const val ROOM_POLL_SLEEP_MS = 15_000L            // karakter tidur: cek tiap 15 detik
+        private const val ROOM_POLL_SAVER_MS = 20_000L            // mode hemat daya: tiap 20 detik
+        private const val ROOM_POLL_SCREEN_OFF_MS = 60_000L       // layar mati: tiap 1 menit (rindu tetap masuk)
+        private const val LOW_BATTERY_PCT = 20
+        private const val MISS_SIGN_MS = 10_000L
+        private const val BOARD_PREVIEW_DP = 138
+        private val MISS_PATTERN = longArrayOf(0, 120, 90, 120, 260, 120, 90, 380) // detak jantung
+        private val PEN_COLORS = listOf("#2D2230", "#E0245E", "#2F6BE0", "#1FAE4B")
 
         // Status service (dipakai MainActivity agar tidak mengirim intent ke service mati)
         var isRunning = false

@@ -90,7 +90,7 @@
                 android:resource="@xml/update_paths" />
         </provider>
 
-        <!-- Service yang menampilkan karakter hewan melayang -->
+        <!-- Service yang menampilkan karakter melayang -->
         <service
             android:name=".FloatingPetService"
             android:exported="false" />

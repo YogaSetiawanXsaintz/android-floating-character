@@ -39,6 +39,9 @@
 | ⏰ | **Pengingat dari kucing** | Atur jam & teks, mis. *"Meong! Waktunya minum air"* muncul di gelembung |
 | 😴 | **Auto-sleep** | 5 menit tidak disentuh → "Zzz…" dan meredup, bangun saat disentuh |
 | ⌨️ | **Ramah keyboard** | Karakter otomatis naik di atas keyboard saat mengetik chat |
+| ✏️ | **Papan Tulis Bersama** | Punya room berdua? Tekan lama karakter → tab **Papan** → papan coret kecil. Coretan & pesan singkat (mis. *"Beli susu ya pulang kerja"*) muncul di kertas kuning dekat karakter pasangan |
+| ♥ | **Notifikasi Rindu** | Tombol hati di bawah karakter → HP pasangan bergetar pola detak jantung, karakternya bangun membawa papan *"Pacarmu kangen nih, jangan diem aja."* |
+| 🔋 | **Hemat baterai** | Cek server tiap 5 dtk saat aktif, 15 dtk saat tidur, 20 dtk saat mode hemat daya / baterai ≤20%, 1 menit saat layar mati. Gerak sendiri & animasi GIF berhenti saat tidur, layar mati, atau hemat daya. Coretan dikirim sebagai garis (bukan gambar) agar hemat kuota |
 | 🛡️ | **Anti-crash + log error** | Jika terjadi error, detailnya tampil di aplikasi dan bisa disalin |
 
 ---
@@ -56,7 +59,7 @@
 
 ## 🎮 Cara Pakai
 
-1. Buka aplikasi → tekan **Tampilkan Hewan** → aktifkan izin **"Tampilan di atas aplikasi lain"**.
+1. Buka aplikasi → tekan **Tampilkan Karakter** → aktifkan izin **"Tampilan di atas aplikasi lain"**.
 2. Karakter muncul melayang. Selamat bermain! 🎉
 
 | Gerakan | Hasil |

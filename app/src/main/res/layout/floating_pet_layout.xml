@@ -62,11 +62,51 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- Papan Tulis Bersama: coretan / pesan singkat terbaru dari pasangan.
+         Ketuk untuk menutup. -->
+    <LinearLayout
+        android:id="@+id/note_card"
+        android:layout_width="150dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_note_card"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:rotation="-2"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/note_image"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/board_note_desc"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/note_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="#3A2A10"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/note_from"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="#8A7340"
+            android:textSize="10sp" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content">
 
-        <!-- Gambar hewan (ganti pet.png dengan gambar milikmu) -->
+        <!-- Gambar karakter (ganti pet.png dengan gambar milikmu) -->
         <ImageView
             android:id="@+id/pet_image"
             android:layout_width="84dp"
@@ -118,4 +158,18 @@
             android:textStyle="bold"
             android:visibility="gone" />
     </FrameLayout>
+
+    <!-- Tombol Rindu (hanya muncul bila ada room berdua): HP pasangan bergetar -->
+    <TextView
+        android:id="@+id/btn_miss"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginTop="2dp"
+        android:background="@drawable/bg_miss_btn"
+        android:contentDescription="@string/miss_desc"
+        android:gravity="center"
+        android:text="♥"
+        android:textColor="#E0245E"
+        android:textSize="18sp"
+        android:visibility="gone" />
 </LinearLayout>
