@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Kotak chat melayang (window TERPISAH dari karakter), dibuka dengan tekan lama.
-     Atas  : tab "Tanya AI" | "Room" (Room membuka daftar room)
+     Atas  : tab "Tanya AI" | "Room" | "Papan" (Room membuka daftar room, Papan membuka Papan Tulis Kecil)
      Mode balas: tab disembunyikan, muncul "Balas ke <room>" + pesan yang dibalas
      Bawah : kolom pesan + tombol kirim -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -43,6 +43,20 @@
             android:paddingRight="12dp"
             android:paddingBottom="4dp"
             android:text="@string/tab_room"
+            android:textColor="#8B949E"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tab_board"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_tab_off"
+            android:paddingLeft="12dp"
+            android:paddingTop="4dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="4dp"
+            android:text="@string/tab_board"
             android:textColor="#8B949E"
             android:textSize="12sp" />
     </LinearLayout>
