@@ -98,7 +98,21 @@ class MainActivity : AppCompatActivity() {
             text = getString(R.string.update_version_fmt, BuildConfig.VERSION_NAME)
             setOnClickListener { updateChecker.check(manual = true) }
         }
+        // Banner "Update tersedia" di paling atas menu utama
+        val banner = findViewById<TextView>(R.id.tv_update_banner)
+        banner.setOnClickListener { updateChecker.showAvailable() }
+        updateChecker.onAvailable = { r ->
+            banner.visibility = if (r != null) android.view.View.VISIBLE else android.view.View.GONE
+            if (r != null) banner.text = getString(R.string.update_banner_fmt, "1.${r.code}")
+        }
         updateChecker.check(manual = false)
+
+        // Notifikasi pesan / sapaan / update walau aplikasi ditutup
+        NotifyCenter.apply(this)
+        askNotificationOnce()
+        findViewById<Button>(R.id.btn_notif).setOnClickListener {
+            startActivity(Intent(this, NotifySettingsActivity::class.java))
+        }
 
         btnStart.setOnClickListener {
             if (Settings.canDrawOverlays(this)) {
@@ -128,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         loadPreview()
+        handleNotifIntent(intent)
     }
 
     override fun onResume() {
@@ -369,7 +384,50 @@ class MainActivity : AppCompatActivity() {
         moveTaskToBack(true)
     }
 
+    // ---------------- Notifikasi ----------------
+
+    private val askNotifPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { NotifyCenter.apply(this) }
+
+    /** Sekali saja (Android 13+): minta izin notifikasi supaya pesan & sapaan bisa muncul. */
+    private fun askNotificationOnce() {
+        val prefs = getSharedPreferences(FloatingPetService.PREFS_NAME, MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean(KEY_NOTIF_ASKED, false)) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        prefs.edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
+        askNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** Dibuka dari notifikasi: tampilkan update, atau buka room lewat karakter melayang. */
+    private fun handleNotifIntent(i: Intent?) {
+        i ?: return
+        if (i.getBooleanExtra(EXTRA_SHOW_UPDATE, false)) {
+            i.removeExtra(EXTRA_SHOW_UPDATE)
+            updateChecker.check(manual = true)
+        }
+        val room = i.getStringExtra(NotifyCenter.EXTRA_ROOM) ?: return
+        i.removeExtra(NotifyCenter.EXTRA_ROOM)
+        NotifyCenter.clearRoom(this, room)
+        if (Settings.canDrawOverlays(this)) {
+            startService(Intent(this, FloatingPetService::class.java)
+                .setAction(FloatingPetService.ACTION_OPEN_ROOM)
+                .putExtra(FloatingPetService.EXTRA_ROOM_ID, room))
+            moveTaskToBack(true)
+        } else {
+            requestOverlayPermission()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotifIntent(intent)
+    }
+
     companion object {
+        /** Extra intent: buka kotak update (dari notifikasi update). */
+        const val EXTRA_SHOW_UPDATE = "show_update"
+        private const val KEY_NOTIF_ASKED = "notif_permission_asked"
         private const val TAG = "MainActivity"
         private const val PET_CUSTOM_PREFIX = "pet_custom"
         private const val SOUND_CUSTOM_PREFIX = "sound_custom"

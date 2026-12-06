@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Update di dalam aplikasi: membuka layar pasang Android untuk APK versi baru -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Notifikasi di latar: layanan latar (dataSync) + izin dikecualikan dari optimasi baterai -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Izin membaca galeri:
          - Android 13+ (API 33+): READ_MEDIA_IMAGES (+ partial access di Android 14)
@@ -52,6 +56,28 @@
             android:exported="false"
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Pengaturan notifikasi -->
+        <activity
+            android:name=".NotifySettingsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <!-- Layanan latar: cek pesan / sapaan / update walau aplikasi ditutup -->
+        <service
+            android:name=".NotifyService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Tombol di notifikasi, alarm cadangan 15 menit, dan nyala ulang setelah boot -->
+        <receiver
+            android:name=".NotifyReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Halaman Api Cinta (love streak berdua) -->
         <activity
