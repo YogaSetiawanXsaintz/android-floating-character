@@ -154,18 +154,6 @@ object RoomClient {
     fun restore(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
         rpc("streak_restore", base(context, roomId), cb)
 
-    /** Papan Tulis Bersama: kirim coretan (strokes) dan/atau pesan singkat ke room berdua. */
-    fun sendNote(context: Context, roomId: String, text: String, strokes: String, cb: (JSONObject?) -> Unit) =
-        rpc("board_send", base(context, roomId).put("p_kind", "note").put("p_body", text).put("p_strokes", strokes), cb)
-
-    /** Notifikasi Rindu: HP pasangan bergetar & kucingnya bangun membawa papan. */
-    fun sendMiss(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
-        rpc("board_send", base(context, roomId).put("p_kind", "miss"), cb)
-
-    /** Ambil coretan terbaru dari pasangan (hanya dipanggil saat ada coretan baru). */
-    fun latestNote(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
-        rpc("board_latest", base(context, roomId), cb)
-
     fun shareCode(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
         rpc("room_share_code", base(context, roomId), cb)
 

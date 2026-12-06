@@ -312,22 +312,4 @@
         <item>Minum air putih</item><item>Minum obat</item><item>Sholat</item>
         <item>Istirahat mata</item><item>Belajar</item><item>Olahraga</item>
     </string-array>
-    <!-- Papan Tulis Bersama, Rindu & Hemat Baterai -->
-    <string name="board_title">Papan Tulis Kecil</string>
-    <string name="board_to_fmt">Untuk %1$s</string>
-    <string name="board_to_switch_fmt">Untuk %1$s · ketuk untuk ganti</string>
-    <string name="board_hint">Tulis pesan singkat… (mis. Beli susu ya pulang kerja)</string>
-    <string name="board_clear">Hapus coretan</string>
-    <string name="board_send">Kirim ke papan pasangan</string>
-    <string name="board_empty">Coret atau tulis sesuatu dulu ya</string>
-    <string name="board_sent_fmt">Coretan terkirim ke %1$s ✏️</string>
-    <string name="board_new_fmt">%1$s menulis di papan ✏️</string>
-    <string name="board_from_fmt">dari %1$s · ketuk untuk tutup</string>
-    <string name="board_note_desc">Coretan dari pasangan</string>
-    <string name="board_too_big">Coretan terlalu penuh, hapus sebagian dulu</string>
-    <string name="board_no_couple">Papan tulis butuh room berdua dulu (buat atau gabung room dengan pasanganmu)</string>
-    <string name="miss_desc">Kirim rindu ke pasangan</string>
-    <string name="miss_sign">Pacarmu kangen nih, jangan diem aja.</string>
-    <string name="miss_from_fmt">(dari %1$s ♥)</string>
-    <string name="miss_sent_fmt">Rindu terkirim ke %1$s ♥</string>
 </resources>
