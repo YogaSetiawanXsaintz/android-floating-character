@@ -147,7 +147,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Pilih kucing bawaan atau gunakan karakter buatanmu sendiri."
+        android:text="Pilih karakter kucing 3D atau gunakan gambar / GIF milikmu sendiri."
         android:textColor="#8B949E"
         android:textSize="12sp" />
 
@@ -157,7 +157,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:backgroundTint="#7C4DFF"
-        android:text="🐱 Gunakan Kucing Bawaan"
+        android:text="🐈 Gunakan Karakter 3D"
         android:textAllCaps="false"
         android:textColor="#FFFFFF" />
 
@@ -167,7 +167,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:backgroundTint="#159A8C"
-        android:text="✨ Coba Preview Kucing 3D"
+        android:text="👀 Preview & Atur Animasi Kucing 3D"
         android:textAllCaps="false"
         android:textColor="#FFFFFF" />
 
