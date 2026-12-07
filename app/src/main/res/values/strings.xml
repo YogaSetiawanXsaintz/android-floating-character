@@ -8,7 +8,7 @@
     <string name="btn_show_pet">Tampilkan Karakter</string>
     <string name="btn_stop_pet">Hentikan Karakter</string>
     <string name="btn_pick_character">Pilih Karakter Baru</string>
-    <string name="cat_3d_preview_title">Preview Kucing 3D</string>
+    <string name="cat_3d_preview_title">Preview Karakter 3D</string>
     <string name="builtin_character_selected">Kucing bawaan dipilih. Karakter akan memakai gambar default aplikasi.</string>
     <string name="pick_saved">Karakter baru tersimpan! Karakter melayang otomatis memakainya.</string>
     <string name="pick_failed">Gagal menyimpan gambar</string>
@@ -19,7 +19,7 @@
     <string name="meow_text">Meow!</string>
     <string name="pet_desc">Karakter melayang</string>
     <string name="close_desc">Tutup</string>
-    <string name="how_to_hint">Tips: tekan lama kucing untuk Chat AI. Tombol: ganti gambar/GIF &amp; suara tap. Saat melayang: geser untuk memindahkan, tap untuk \"Meow!\", diam 5 menit = tidur (Zzz), tekan X untuk menutup.</string>
+    <string name="how_to_hint">Tips: tekan lama karakter untuk Chat AI. Tombol: ganti gambar/GIF &amp; suara tap. Saat melayang: geser untuk memindahkan, tap untuk \"Meow!\", diam 5 menit = tidur (Zzz), tekan X untuk menutup.</string>
     <!-- Fitur Ganti Suara -->
     <string name="btn_change_sound">Ganti Suara</string>
     <string name="sound_saved">Suara kustom tersimpan! Tap karakter untuk mendengarnya.</string>
@@ -42,7 +42,7 @@
     <string name="preset_filled">Preset diisi. Tekan Simpan.</string>
     <string name="base_url_invalid">Alamat harus diawali https://</string>
     <string name="openrouter_key_mismatch">Key OpenRouter (sk-or-) harus pakai alamat OpenRouter. Tekan tombol OpenRouter.</string>
-    <string name="auto_move_label">Kucing bergerak sendiri (jalan &amp; lompat)</string>
+    <string name="auto_move_label">Karakter bergerak sendiri (jalan &amp; lompat)</string>
     <string name="reminder_title">Pengingat dari Kucing</string>
     <string name="reminder_note">Pengingat tetap berbunyi walau karakter ditutup (lewat notifikasi). Ketuk kartu atau Edit untuk mengubah.</string>
     <string name="reminder_empty">Belum ada pengingat</string>
@@ -145,7 +145,7 @@
     <string name="crash_close">Tutup</string>
     <string name="crash_copied">Error disalin</string>
     <string name="chat_no_api_key">API key belum diisi. Buka aplikasi lalu Pengaturan Chat AI.</string>
-    <string name="chat_status_ready">Chat AI: AKTIF - tekan lama kucing untuk ngobrol</string>
+    <string name="chat_status_ready">Chat AI: AKTIF - tekan lama karakter untuk ngobrol</string>
     <string name="chat_status_no_key">Chat AI: nonaktif - buka Pengaturan Chat AI</string>
     <string name="chat_system_prompt">Kamu adalah kucing peliharaan virtual yang lucu dan menggemaskan. Jawab dengan sangat singkat, maksimal 1-2 kalimat pendek. Gunakan bahasa Indonesia yang imut, emoji kucing, dan sesekali kata Meong. Jangan gunakan format markdown.</string>
     <string name="room_reply">↩ Balas</string>
@@ -376,6 +376,13 @@
     <string name="fx_spin">Putar</string>
     <string name="fx_pulse">Membesar</string>
     <string name="fx_sparkle">Kilau</string>
+    <string name="fx_look">Lihat</string>
+    <string name="fx_jump">Lompat</string>
+    <string name="fx_eat">Makan</string>
+    <string name="fx_sound">Suara</string>
+    <string name="fx_spin360">Putar 360°</string>
+    <string name="fx_view3d">Lihat 3D</string>
+    <string name="view3d_hint">Mode Lihat 3D: geser untuk memutar. Kembali normal 5 detik setelah dilepas.</string>
     <string name="board_title">Papan Tulis Kecil</string>
     <string name="board_to_fmt">Untuk %1$s</string>
     <string name="board_to_switch_fmt">Untuk %1$s · ketuk untuk ganti</string>

@@ -1,50 +1,20 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}canvas{display:block;width:100%;height:100%}</style>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<!-- three.js dibundel di APK (dilayani dari assets lewat /yf-local/), jadi tidak bergantung CDN -->
+<script src="/yf-local/lib/three.min.js"></script>
+<script src="/yf-local/lib/GLTFLoader.js"></script>
+<script src="/yf-local/lib/yf3d.js"></script>
 </head><body><script>
 (function(){
- if(!window.THREE||!THREE.GLTFLoader)return;
- var scene=new THREE.Scene();
- var camera=new THREE.PerspectiveCamera(34,1,0.01,100);
- camera.position.set(0,0.52,1.25);
- var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
- renderer.setSize(Math.max(1,window.innerWidth),Math.max(1,window.innerHeight));camera.aspect=Math.max(1,window.innerWidth)/Math.max(1,window.innerHeight);camera.updateProjectionMatrix();
- renderer.setClearColor(0x000000,0);
- renderer.outputEncoding=THREE.sRGBEncoding;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.1;
- document.body.appendChild(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xffffff,0x55566a,2.0));
- var key=new THREE.DirectionalLight(0xffffff,3.0);key.position.set(2,4,3);scene.add(key);
- var fill=new THREE.DirectionalLight(0xffb36b,1.1);fill.position.set(-3,1,-2);scene.add(fill);
- var mixer=null;
- var loader=new THREE.GLTFLoader();
- loader.load('https://vinish-models.pages.dev/cats/orange-tabby.glb',function(gltf){
-   var model=gltf.scene;scene.add(model);
-   // Bingkai otomatis: ukur kucing, taruh di tengah, lalu mundurkan kamera
-   // sampai seluruh badan (kepala sampai kaki) masuk ke layar, berapa pun ukurannya.
-   var box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
-   model.position.sub(center);
-   window.fitCat=function(){
-     var half=THREE.MathUtils.degToRad(camera.fov/2),t=Math.tan(half);
-     var dH=(size.y/2)/t, dW=(size.x/2)/(t*Math.max(camera.aspect,0.01)), dZ=(size.z/2)/(t*Math.max(camera.aspect,0.01));
-     var dist=Math.max(dH,dW,dZ)*1.3+size.z/2;
-     camera.position.set(0,size.y*0.18,dist);camera.lookAt(0,0,0);camera.updateProjectionMatrix();
-   };
-   window.fitCat();
-   mixer=new THREE.AnimationMixer(model);
-   var idle=gltf.animations.find(function(c){return c.name==='Idle';})||gltf.animations[0];
-   if(idle){var a=mixer.clipAction(idle);a.play();window.currentCatAction=a;}
-   window.catActions={};gltf.animations.forEach(function(clip){window.catActions[clip.name]=mixer.clipAction(clip);});
- },undefined,function(err){if(window.console)console.error('Floating 3D cat load failed',err);});
- window.playCatAnimation=function(name){if(!mixer||!window.catActions)return;var action=window.catActions[name];if(!action){var lower=String(name).toLowerCase();Object.keys(window.catActions).some(function(k){if(k.toLowerCase().indexOf(lower)!==-1){action=window.catActions[k];return true;}return false;});}if(!action)return;action.reset().fadeIn(0.18).play();if(window.currentCatAction&&window.currentCatAction!==action)window.currentCatAction.fadeOut(0.18);window.currentCatAction=action;};
- var clock=new THREE.Clock();
- function resize(){var w=Math.max(1,window.innerWidth),h=Math.max(1,window.innerHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);if(window.fitCat)window.fitCat();}
- window.addEventListener('resize',resize);
- function frame(){requestAnimationFrame(frame);var dt=Math.min(clock.getDelta(),0.05);if(mixer)mixer.update(dt);renderer.render(scene,camera);}
- frame();
+  if(!window.THREE||!THREE.GLTFLoader||!window.YF3D)return;
+  // __ANIMAL__ diganti aplikasi dengan hewan pilihan (cat, pug, fox, pig, llama, cow, horse, duck)
+  var yf=YF3D.create({el:document.body,animal:'__ANIMAL__',background:null,onReady:function(api){
+    try{ if(window.YFAndroid)YFAndroid.onBounds(JSON.stringify(api.bounds())); }catch(e){}
+  }});
+  // Dipanggil dari aplikasi (FloatingPetService)
+  window.YF=yf;
+  window.playCatAnimation=function(n){yf.play(n);};
 })();
 </script></body></html>

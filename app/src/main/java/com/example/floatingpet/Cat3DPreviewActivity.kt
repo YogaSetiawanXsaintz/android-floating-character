@@ -1,40 +1,42 @@
 package com.example.floatingpet
 
 import android.annotation.SuppressLint
-import android.os.Bundle
 import android.content.Intent
-import android.widget.Button
-import android.widget.Toast
+import android.os.Bundle
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.widget.Button
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 /**
- * Preview 3D interaktif untuk model kucing GLB.
- *
- * HTML tetap dibaca dari assets lokal, tetapi diberi base origin HTTPS yang
- * sama dengan host model GLB. Ini menghindari request GLB dari origin file://
- * (Origin: null), yang sering ditolak oleh kebijakan CORS server.
+ * Preview & Atur Animasi Karakter 3D: pilih hewan (kucing, pug, rubah, babi, llama,
+ * sapi, kuda, bebek), putar/zoom, coba animasinya, lalu jadikan karakter aktif.
  */
 class Cat3DPreviewActivity : AppCompatActivity() {
     private var preview: WebView? = null
+    @Volatile private var selected = "cat"
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_cat_3d_preview)
+        val prefs = getSharedPreferences(FloatingPetService.PREFS_NAME, MODE_PRIVATE)
+        selected = Yf3d.normalize(prefs.getString(FloatingPetService.KEY_ANIMAL, "cat"))
 
         findViewById<Button>(R.id.btn_use_3d_cat).setOnClickListener {
-            getSharedPreferences(FloatingPetService.PREFS_NAME, MODE_PRIVATE)
-                .edit()
+            val animal = selected
+            prefs.edit()
                 .putString(FloatingPetService.KEY_CHARACTER_MODE, FloatingPetService.MODE_3D)
+                .putString(FloatingPetService.KEY_ANIMAL, animal)
                 .apply()
             if (FloatingPetService.isRunning) {
                 startService(Intent(this, FloatingPetService::class.java)
                     .setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
             }
-            Toast.makeText(this, "Kucing 3D sekarang menjadi karakter aktif.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "${Yf3d.name(animal)} 3D sekarang menjadi karakter aktif.", Toast.LENGTH_LONG).show()
             finish()
         }
 
@@ -48,16 +50,13 @@ class Cat3DPreviewActivity : AppCompatActivity() {
             settings.allowContentAccess = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             webChromeClient = WebChromeClient()
-
-            val html = assets.open("cat3d/index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            // Beri halaman origin HTTPS host model agar permintaan GLB bersifat same-origin.
-            loadDataWithBaseURL(
-                "https://vinish-models.pages.dev/",
-                html,
-                "text/html",
-                "UTF-8",
-                null
-            )
+            webViewClient = Yf3d.client(this@Cat3DPreviewActivity)
+            addJavascriptInterface(object {
+                @JavascriptInterface fun onAnimal(id: String) { selected = Yf3d.normalize(id) }
+                @JavascriptInterface fun onBounds(json: String) {}
+            }, "YFAndroid")
+            loadDataWithBaseURL(Yf3d.BASE_URL, Yf3d.html(this@Cat3DPreviewActivity, "index.html", selected),
+                "text/html", "UTF-8", null)
         }
     }
 

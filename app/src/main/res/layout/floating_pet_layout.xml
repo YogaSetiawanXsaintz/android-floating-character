@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Layout overlay yang melayang di atas aplikasi lain:
-     gelembung teks "Meow!" di atas + karakter (kucing) + tombol X kecil di pojok -->
+     gelembung teks "Meow!" di atas + karakter + tombol X kecil di pojok -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
@@ -109,6 +109,7 @@
         android:orientation="horizontal">
 
     <FrameLayout
+        android:id="@+id/pet_frame"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content">
 
@@ -170,21 +171,23 @@
             android:textSize="11sp"
             android:textStyle="bold"
             android:visibility="gone" />
+        <!-- Tombol Rindu (hanya muncul bila ada room berdua): HP pasangan bergetar -->
+        <TextView
+            android:id="@+id/btn_miss"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="2dp"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_miss_btn"
+            android:contentDescription="@string/miss_desc"
+            android:gravity="center"
+            android:text="♥"
+            android:textColor="#E0245E"
+            android:textSize="16sp"
+            android:visibility="gone" />
     </FrameLayout>
 
     </LinearLayout>
 
-    <!-- Tombol Rindu (hanya muncul bila ada room berdua): HP pasangan bergetar -->
-    <TextView
-        android:id="@+id/btn_miss"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
-        android:layout_marginTop="2dp"
-        android:background="@drawable/bg_miss_btn"
-        android:contentDescription="@string/miss_desc"
-        android:gravity="center"
-        android:text="♥"
-        android:textColor="#E0245E"
-        android:textSize="18sp"
-        android:visibility="gone" />
 </LinearLayout>
