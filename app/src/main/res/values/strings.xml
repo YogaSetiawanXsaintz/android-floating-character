@@ -8,6 +8,7 @@
     <string name="btn_show_pet">Tampilkan Karakter</string>
     <string name="btn_stop_pet">Hentikan Karakter</string>
     <string name="btn_pick_character">Pilih Karakter Baru</string>
+    <string name="builtin_character_selected">Kucing bawaan dipilih. Karakter akan memakai gambar default aplikasi.</string>
     <string name="pick_saved">Karakter baru tersimpan! Karakter melayang otomatis memakainya.</string>
     <string name="pick_failed">Gagal menyimpan gambar</string>
     <string name="pick_not_image">File yang dipilih bukan gambar</string>
