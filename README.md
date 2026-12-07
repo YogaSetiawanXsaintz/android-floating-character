@@ -52,8 +52,10 @@
 2. Unduh **FloatingPet-APK** di bagian **Artifacts** (berupa `.zip`), lalu ekstrak → `app-debug.apk`.
 3. Pindahkan ke HP dan instal (izinkan *"Instal dari sumber tidak dikenal"*).
 
-> [!NOTE]
-> Setiap build GitHub memakai kunci tanda tangan baru. Jika update gagal terpasang, **uninstall versi lama dulu**, lalu instal yang baru.
+> [!IMPORTANT]
+> APK Release dari GitHub Actions menggunakan **kunci tanda tangan permanen** yang disimpan di GitHub Actions Secrets. Jadi, selama kunci tersebut tidak diganti dan APK lama dipasang dari jalur tanda tangan yang sama, versi baru bisa dipasang langsung tanpa uninstall.
+>
+> **Khusus perpindahan pertama:** jika APK yang sedang terpasang ditandatangani dengan kunci debug/lama yang berbeda, Android tetap meminta uninstall satu kali. Setelah memasang APK Release bertanda tangan permanen, update berikutnya dapat dilakukan langsung tanpa menghapus aplikasi. Jangan menghapus atau mengganti keystore permanen karena update Android membutuhkan sertifikat penandatangan yang sama.
 
 ---
 
