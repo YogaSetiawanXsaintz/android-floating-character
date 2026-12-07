@@ -43,6 +43,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".Cat3DPreviewActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
         <!-- Halaman Pengaturan Chat AI (OpenRouter), dikunci PIN -->
         <activity
             android:name=".AiSettingsActivity"
