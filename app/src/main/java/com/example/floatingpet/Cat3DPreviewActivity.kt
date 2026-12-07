@@ -18,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity
 class Cat3DPreviewActivity : AppCompatActivity() {
     private var preview: WebView? = null
     @Volatile private var selected = "cat"
+    @Volatile private var style = "normal"
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,10 +26,13 @@ class Cat3DPreviewActivity : AppCompatActivity() {
         setContentView(R.layout.activity_cat_3d_preview)
         val prefs = getSharedPreferences(FloatingPetService.PREFS_NAME, MODE_PRIVATE)
         selected = Yf3d.normalize(prefs.getString(FloatingPetService.KEY_ANIMAL, "cat"))
+        style = Yf3d.normalizeStyle(prefs.getString(FloatingPetService.KEY_STYLE, "normal"))
 
         findViewById<Button>(R.id.btn_use_3d_cat).setOnClickListener {
             val animal = selected
+            val st = style
             prefs.edit()
+                .putString(FloatingPetService.KEY_STYLE, st)
                 .putString(FloatingPetService.KEY_CHARACTER_MODE, FloatingPetService.MODE_3D)
                 .putString(FloatingPetService.KEY_ANIMAL, animal)
                 .apply()
@@ -36,7 +40,7 @@ class Cat3DPreviewActivity : AppCompatActivity() {
                 startService(Intent(this, FloatingPetService::class.java)
                     .setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
             }
-            Toast.makeText(this, "${Yf3d.name(animal)} 3D sekarang menjadi karakter aktif.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "${Yf3d.name(animal)} (${Yf3d.styleName(st)}) sekarang menjadi karakter aktif.", Toast.LENGTH_LONG).show()
             finish()
         }
 
@@ -53,9 +57,10 @@ class Cat3DPreviewActivity : AppCompatActivity() {
             webViewClient = Yf3d.client(this@Cat3DPreviewActivity)
             addJavascriptInterface(object {
                 @JavascriptInterface fun onAnimal(id: String) { selected = Yf3d.normalize(id) }
+                @JavascriptInterface fun onStyle(st: String) { style = Yf3d.normalizeStyle(st) }
                 @JavascriptInterface fun onBounds(json: String) {}
             }, "YFAndroid")
-            loadDataWithBaseURL(Yf3d.BASE_URL, Yf3d.html(this@Cat3DPreviewActivity, "index.html", selected),
+            loadDataWithBaseURL(Yf3d.BASE_URL, Yf3d.html(this@Cat3DPreviewActivity, "index.html", selected, style),
                 "text/html", "UTF-8", null)
         }
     }

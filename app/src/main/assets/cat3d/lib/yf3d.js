@@ -20,18 +20,51 @@ var YF3D = (function () {
     llama: { name: 'Llama', url: LOCAL + 'llama.glb', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Sound'], sound: 'Mmmh!' },
     cow:   { name: 'Sapi', url: LOCAL + 'cow.glb', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Sound'], sound: 'Mooo!' },
     horse: { name: 'Kuda', url: LOCAL + 'horse.glb', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Sound'], sound: 'Hiiih!' },
-    duck:  { name: 'Bebek', builtin: 'duck', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Sound'], sound: 'Kwek kwek!', procedural: true }
+    duck:  { name: 'Bebek', builtin: 'duck', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Sound'], sound: 'Kwek kwek!', procedural: true },
+    wolf:  { name: 'Serigala', url: LOCAL + 'wolf.glb', yaw: 0, fx: ['Idle', 'Look', 'Walk', 'Run', 'Jump', 'Attack'], sound: 'Auuuu!' },
+    husky: { name: 'Husky', url: LOCAL + 'husky.glb', yaw: 0, fx: ['Idle', 'Look', 'Walk', 'Run', 'Jump', 'Eat'], sound: 'Guk!' },
+    shiba: { name: 'Shiba Inu', url: LOCAL + 'shiba.glb', yaw: 0, fx: ['Idle', 'Look', 'Walk', 'Run', 'Jump', 'Eat'], sound: 'Wan wan!' },
+    deer:  { name: 'Rusa', url: LOCAL + 'deer.glb', yaw: 0, fx: ['Idle', 'Look', 'Walk', 'Run', 'Jump', 'Eat'], sound: 'Mbeek!' },
+    bull:  { name: 'Banteng', url: LOCAL + 'bull.glb', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Attack', 'Eat'], sound: 'Mhoooo!' },
+    sheep: { name: 'Domba', url: LOCAL + 'sheep.glb', yaw: 0, fx: ['Idle', 'Walk', 'Trot', 'Jump', 'Sound'], sound: 'Mbeeek!' },
+    zebra: { name: 'Zebra', url: LOCAL + 'zebra.glb', yaw: 0, fx: ['Idle', 'Walk', 'Trot', 'Jump', 'Sound'], sound: 'Hiiih!' }
   };
-  var ORDER = ['cat', 'pug', 'fox', 'pig', 'llama', 'cow', 'horse', 'duck'];
+  var NEW = ['shiba', 'husky', 'wolf', 'sheep', 'bull', 'zebra', 'deer'];
+  var ORDER = ['cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
+  /** Gaya karakter: normal, lucu (kepala besar, warna lembut, hati), ganas (gelap, kemerahan, siaga). */
+  var STYLES = { normal: 'Normal', lucu: 'Lucu', ganas: 'Ganas' };
   var LABELS = { Idle: 'Diam', Walk: 'Jalan', Trot: 'Lari kecil', Run: 'Lari', Sit: 'Duduk', Meow: 'Meong',
-                 Jump: 'Lompat', Eat: 'Makan', Look: 'Mengintai', Sound: 'Bersuara' };
-  var CREDITS = 'Hewan ternak, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
+                 Jump: 'Lompat', Eat: 'Makan', Look: 'Mengintai', Sound: 'Bersuara', Attack: 'Menyerang' };
+  var CREDITS = 'Hewan ternak, anjing, serigala, rusa, banteng, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
                 'Kucing: “Orange Tabby” vinish.dev (CC BY 4.0) · three.js (MIT)';
+
+  /** Gambar simbol kecil (hati / tanda marah) untuk gaya Lucu & Ganas. */
+  function symbolSprite(kind) {
+    var c = document.createElement('canvas'); c.width = c.height = 64;
+    var g = c.getContext('2d');
+    if (kind === 'heart') {
+      g.fillStyle = '#ff5c93';
+      g.beginPath(); g.moveTo(32, 54);
+      g.bezierCurveTo(4, 34, 8, 10, 24, 12); g.bezierCurveTo(30, 13, 32, 18, 32, 22);
+      g.bezierCurveTo(32, 18, 34, 13, 40, 12); g.bezierCurveTo(56, 10, 60, 34, 32, 54); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(22, 22, 5, 0, 7); g.fill();
+    } else {
+      g.strokeStyle = '#ff2a2a'; g.lineWidth = 8; g.lineCap = 'round';
+      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (q) {
+        var x = q[0] ? 40 : 24, y = q[1] ? 40 : 24, dx = q[0] ? 1 : -1, dy = q[1] ? 1 : -1;
+        g.beginPath(); g.moveTo(x, y + dy * 14); g.quadraticCurveTo(x, y, x + dx * 14, y); g.stroke();
+      });
+    }
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+    sp.renderOrder = 10;
+    return sp;
+  }
 
   /** Bebek low-poly buatan sendiri (tanpa file model). Menghadap +Z. */
   function buildDuck() {
     var M = function (c, r) { return new THREE.MeshStandardMaterial({ color: c, roughness: r || 0.6, flatShading: true }); };
     var yellow = M(0xF2B705), orange = M(0xF26B0F), dark = M(0x1d1d1d), white = M(0xffffff, 0.3);
+    dark.name = 'Eye';
     var g = new THREE.Group(), p = {};
     var body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), yellow);
     body.scale.set(1, 0.85, 1.25); body.position.y = 0.55; g.add(body);
@@ -135,13 +168,14 @@ var YF3D = (function () {
 
     function clipFor(name) {
       if (actions[name]) return name;
-      var map = { Trot: 'Run', Look: 'Idle', Eat: 'Idle', Sit: 'Idle', Meow: 'Idle', Sound: 'Idle', Jump: 'Idle' };
+      var map = { Trot: 'Run', Look: 'Idle', Eat: 'Idle', Sit: 'Idle', Meow: 'Idle', Sound: 'Idle', Jump: 'Idle', Attack: 'Jump' };
       var alt = map[name];
       if (alt && actions[alt]) return alt;
       return actions.Idle ? 'Idle' : Object.keys(actions)[0];
     }
 
     function play(name) {
+      if (style === 'ganas' && (name === 'Sound' || name === 'Meow') && actions.Attack) name = 'Attack';
       state.fx = name; state.fxAt = performance.now();
       if (name === 'Jump' && !actions.Jump) state.hopUntil = performance.now() + 900;
       if (name === 'Sound' || name === 'Meow' && !actions.Meow) state.hopUntil = performance.now() + 500;
@@ -154,10 +188,37 @@ var YF3D = (function () {
       active = a;
     }
 
+    var style = STYLES[opts.style] ? opts.style : 'normal';
+    var headBone = null, headBase = null, mats = [], fxSprite = null;
+    function applyStyle() {
+      if (!model) return;
+      mats.forEach(function (m) {
+        m.color.copy(m.userData.yfColor);
+        if (m.emissive) m.emissive.setHex(0x000000);
+        var hsl = {}, eye = /eye/i.test(m.name || '');
+        if (style === 'ganas') {
+          if (eye) { m.color.setRGB(1, 0.05, 0.02); if (m.emissive) m.emissive.setRGB(0.9, 0, 0); } // mata merah menyala
+          else { m.color.getHSL(hsl); m.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), hsl.l * 0.5); }
+        }
+      });
+      if (fxSprite) { root.remove(fxSprite); fxSprite = null; }
+      if (style !== 'normal') { fxSprite = symbolSprite(style === 'lucu' ? 'heart' : 'anger'); root.add(fxSprite); }
+    }
     function onModel(scn, anims) {
       model = scn;
+      model.traverse(function (o) {
+        if (!headBone && /^head$/i.test(o.name)) headBone = o;
+        if (o.isMesh) {
+          o.material = Array.isArray(o.material) ? o.material.map(function (m) { return m.clone(); }) : o.material.clone();
+          [].concat(o.material).forEach(function (m) { if (m.color) { m.userData.yfColor = m.color.clone(); mats.push(m); } });
+        }
+      });
+      if (!headBone) model.traverse(function (o) { if (!headBone && /head/i.test(o.name) && !/end/i.test(o.name)) headBone = o; });
+      if (!headBone && model.userData.parts) headBone = model.userData.parts.head;
+      if (headBone) headBase = headBone.scale.clone();
       var box = new THREE.Box3().setFromObject(model);
       size = box.getSize(new THREE.Vector3());
+      size.y *= 1.15; // ruang untuk kepala besar (Lucu) & simbol di atas kepala
       var center = box.getCenter(new THREE.Vector3());
       model.position.sub(center);
       hop.add(model);
@@ -165,6 +226,7 @@ var YF3D = (function () {
         mixer = new THREE.AnimationMixer(model);
         anims.forEach(function (clip) { actions[clip.name] = mixer.clipAction(clip); });
       }
+      applyStyle();
       fit();
       ready = true;
       play('Idle');
@@ -186,6 +248,19 @@ var YF3D = (function () {
       var dt = Math.min(clock.getDelta(), 0.05); t += dt;
       var now = performance.now();
       if (mixer) mixer.update(dt);
+      // ---- Gaya Lucu / Ganas ----
+      if (headBone && headBase) {
+        var hk = style === 'lucu' ? 1.5 : style === 'ganas' ? 1.06 : 1;
+        headBone.scale.copy(headBase).multiplyScalar(hk);
+      }
+      if (fxSprite && size) {
+        var hp = new THREE.Vector3();
+        if (headBone) { headBone.getWorldPosition(hp); root.worldToLocal(hp); } else hp.set(0, size.y * 0.3, 0);
+        var cyc = (t % 2.6) / 2.6, sz = size.y * 0.22;
+        fxSprite.position.set(hp.x + size.y * 0.12, hp.y + size.y * (style === 'lucu' ? 0.15 + cyc * 0.08 : 0.12), hp.z);
+        fxSprite.material.opacity = style === 'lucu' ? Math.sin(cyc * Math.PI) : 0.55 + 0.45 * Math.abs(Math.sin(t * 5));
+        fxSprite.scale.set(sz * (style === 'ganas' ? 0.9 + 0.15 * Math.abs(Math.sin(t * 5)) : 1), sz, 1);
+      }
 
       // ---- Arah hadap ----
       var target;
@@ -213,6 +288,14 @@ var YF3D = (function () {
       // ---- Gerak buatan ----
       var h = size ? size.y : 1;
       hop.position.set(0, 0, 0); hop.rotation.set(0, 0, 0); hop.scale.set(1, 1, 1);
+      var calm = state.fx === 'Idle' || state.fx === 'Look';
+      if (style === 'lucu' && calm) { // memantul imut
+        var b2 = Math.sin(t * 3.2);
+        hop.scale.set(1 - b2 * 0.025, 1 + b2 * 0.04, 1 - b2 * 0.025);
+      } else if (style === 'ganas') { // badan kekar, merunduk siaga, sedikit bergetar
+        hop.scale.set(1.08, 0.97, 1.08);
+        if (calm) { hop.rotation.x = 0.05; hop.position.x = Math.sin(t * 40) * h * 0.003; }
+      }
       if (now < state.hopUntil) {
         var dur = state.fx === 'Jump' ? 900 : 500;
         var q = 1 - (state.hopUntil - now) / dur;
@@ -263,6 +346,9 @@ var YF3D = (function () {
       },
       endView: function () { state.viewing = false; },
       bounds: bounds,
+      /** Ganti gaya: 'normal', 'lucu', 'ganas'. */
+      setStyle: function (st) { style = STYLES[st] ? st : 'normal'; applyStyle(); },
+      getStyle: function () { return style; },
       isReady: function () { return ready; },
       /** Hentikan & bersihkan (dipakai saat berganti hewan di halaman preview). */
       destroy: function () {
@@ -276,5 +362,5 @@ var YF3D = (function () {
     return api;
   }
 
-  return { ANIMALS: ANIMALS, ORDER: ORDER, LABELS: LABELS, CREDITS: CREDITS, create: create };
+  return { ANIMALS: ANIMALS, ORDER: ORDER, NEW: NEW, LABELS: LABELS, STYLES: STYLES, CREDITS: CREDITS, create: create };
 })();

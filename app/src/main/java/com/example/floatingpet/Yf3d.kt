@@ -18,7 +18,11 @@ object Yf3d {
     const val BASE_URL = "https://vinish-models.pages.dev/"
     private const val LOCAL_PREFIX = "/yf-local/"
 
-    val ORDER = listOf("cat", "pug", "fox", "pig", "llama", "cow", "horse", "duck")
+    val ORDER = listOf("cat", "pug", "shiba", "husky", "wolf", "fox", "pig", "sheep", "llama", "cow", "bull", "horse", "zebra", "deer", "duck")
+    val STYLES = listOf("normal", "lucu", "ganas")
+
+    fun styleName(st: String): String = when (st) { "lucu" -> "Lucu"; "ganas" -> "Ganas"; else -> "Normal" }
+    fun normalizeStyle(st: String?): String = if (st != null && st in STYLES) st else "normal"
 
     fun name(id: String): String = when (id) {
         "pug" -> "Anjing Pug"
@@ -28,6 +32,13 @@ object Yf3d {
         "cow" -> "Sapi"
         "horse" -> "Kuda"
         "duck" -> "Bebek"
+        "shiba" -> "Shiba Inu"
+        "husky" -> "Husky"
+        "wolf" -> "Serigala"
+        "sheep" -> "Domba"
+        "bull" -> "Banteng"
+        "zebra" -> "Zebra"
+        "deer" -> "Rusa"
         else -> "Kucing"
     }
 
@@ -39,21 +50,38 @@ object Yf3d {
         "cow" -> "Mooo!"
         "horse" -> "Hiiih!"
         "duck" -> "Kwek kwek!"
+        "shiba" -> "Wan wan!"
+        "husky" -> "Guk!"
+        "wolf" -> "Auuuu!"
+        "sheep" -> "Mbeeek!"
+        "bull" -> "Mhoooo!"
+        "zebra" -> "Hiiih!"
+        "deer" -> "Mbeek!"
         else -> "Meong!"
     }
 
     /** Efek animasi yang dimiliki tiap hewan (sama dengan daftar fx di yf3d.js). */
     fun effects(id: String): List<String> = when (id) {
         "cat" -> listOf("Idle", "Walk", "Trot", "Run", "Sit", "Meow")
-        "fox" -> listOf("Idle", "Look", "Walk", "Run", "Jump", "Eat")
+        "fox", "husky", "shiba", "deer" -> listOf("Idle", "Look", "Walk", "Run", "Jump", "Eat")
+        "wolf" -> listOf("Idle", "Look", "Walk", "Run", "Jump", "Attack")
+        "bull" -> listOf("Idle", "Walk", "Run", "Jump", "Attack", "Eat")
+        "sheep", "zebra" -> listOf("Idle", "Walk", "Trot", "Jump", "Sound")
         else -> listOf("Idle", "Walk", "Run", "Jump", "Sound")
     }
 
     fun normalize(id: String?): String = if (id != null && id in ORDER) id else "cat"
 
-    fun html(ctx: Context, file: String, animal: String): String =
+    fun html(ctx: Context, file: String, animal: String, style: String = "normal"): String =
         ctx.assets.open("cat3d/$file").bufferedReader(Charsets.UTF_8).use { it.readText() }
             .replace("__ANIMAL__", normalize(animal))
+            .replace("__STYLE__", normalizeStyle(style))
+
+    /** Gambar kecil hewan untuk menu utama (assets/cat3d/thumbs/<id>_<gaya>.png), null = tidak ada. */
+    fun thumbPath(ctx: Context, id: String, style: String): String? {
+        val path = "cat3d/thumbs/${normalize(id)}_${normalizeStyle(style)}.png"
+        return try { ctx.assets.open(path).close(); "file:///android_asset/$path" } catch (e: Exception) { null }
+    }
 
     /** WebViewClient yang melayani /yf-local/... dari assets. */
     fun client(ctx: Context): WebViewClient = object : WebViewClient() {
