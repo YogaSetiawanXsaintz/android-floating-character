@@ -115,6 +115,7 @@ class FloatingPetService : Service() {
     private var floatingView: View? = null
     private lateinit var petImage: ImageView
     private lateinit var pet3dView: WebView
+    private lateinit var catActionPanel: View
     private lateinit var meowBubble: TextView
     private lateinit var petBadge: TextView
     private lateinit var streakBadge: TextView
@@ -247,6 +248,16 @@ class FloatingPetService : Service() {
         val root = LayoutInflater.from(this).inflate(R.layout.floating_pet_layout, null)
         petImage = root.findViewById(R.id.pet_image)
         pet3dView = root.findViewById(R.id.pet_3d_view)
+        catActionPanel = root.findViewById(R.id.cat_action_panel)
+        root.findViewById<View>(R.id.cat_action_toggle).setOnClickListener {
+            catActionPanel.visibility = if (catActionPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        val catActions = mapOf(
+            R.id.cat_anim_idle to "Idle", R.id.cat_anim_walk to "Walk",
+            R.id.cat_anim_trot to "Trot", R.id.cat_anim_run to "Run",
+            R.id.cat_anim_sit to "Sit", R.id.cat_anim_meow to "Meow"
+        )
+        catActions.forEach { (id, clip) -> root.findViewById<View>(id).setOnClickListener { play3dAnimation(clip) } }
         meowBubble = root.findViewById(R.id.meow_bubble)
         petBadge = root.findViewById(R.id.pet_badge)
         streakBadge = root.findViewById(R.id.streak_badge)
@@ -827,6 +838,13 @@ class FloatingPetService : Service() {
                 windowManager.updateViewLayout(view, layoutParams)
             }
         }
+    }
+
+    private fun play3dAnimation(name: String) {
+        if (!::pet3dView.isInitialized || pet3dView.visibility != View.VISIBLE) return
+        pet3dView.evaluateJavascript("window.playCatAnimation && window.playCatAnimation('$name');", null)
+        wakeUp()
+        resetSleepTimer()
     }
 
     // =====================================================================
@@ -2771,7 +2789,7 @@ class FloatingPetService : Service() {
         const val MIN_PET_SIZE = 50
         const val MAX_PET_SIZE = 300
         const val DEFAULT_PET_SIZE = 150
-        private const val BASE_SIZE_DP = 84f
+        private const val BASE_SIZE_DP = 120f
 
         // Auto-sleep: 5 menit tanpa sentuhan
         private const val SLEEP_TIMEOUT_MS = 5 * 60 * 1000L
