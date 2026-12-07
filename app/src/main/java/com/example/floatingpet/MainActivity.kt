@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         chatStatus = findViewById(R.id.chat_status)
         imgPreview = findViewById(R.id.img_preview)
         btnPick = findViewById(R.id.btn_pick)
-        findViewById<Button>(R.id.btn_builtin).setOnClickListener { selectBuiltInCharacter() }
+        findViewById<Button>(R.id.btn_builtin).setOnClickListener { select3dCharacter() }
         findViewById<Button>(R.id.btn_cat_3d_preview).setOnClickListener {
             startActivity(Intent(this, Cat3DPreviewActivity::class.java))
         }
@@ -221,14 +221,18 @@ class MainActivity : AppCompatActivity() {
     private fun loadPreview() {
         val customPath = prefs.getString(FloatingPetService.KEY_CUSTOM_PET_PATH, null)
         val customMode = prefs.getString(FloatingPetService.KEY_CHARACTER_MODE, null)
-            ?: if (customPath != null) FloatingPetService.MODE_CUSTOM else FloatingPetService.MODE_BUILT_IN
+            ?: if (customPath != null) FloatingPetService.MODE_CUSTOM else FloatingPetService.MODE_3D
         if (customMode == FloatingPetService.MODE_CUSTOM && customPath != null && File(customPath).exists()) {
+            imgPreview.visibility = android.view.View.VISIBLE
             val file = File(customPath)
             Glide.with(this).load(file)
                 .signature(ObjectKey(file.lastModified()))
                 .into(imgPreview)
         } else {
-            Glide.with(this).load(R.drawable.pet).into(imgPreview)
+            // Jangan tampilkan ikon/logo aplikasi seolah-olah itu karakter.
+            Glide.with(this).clear(imgPreview)
+            imgPreview.setImageDrawable(null)
+            imgPreview.visibility = android.view.View.GONE
         }
     }
 
@@ -236,13 +240,13 @@ class MainActivity : AppCompatActivity() {
     // Fitur: Pilih Karakter Baru dari Galeri
     // =====================================================================
 
-    private fun selectBuiltInCharacter() {
-        prefs.edit().putString(FloatingPetService.KEY_CHARACTER_MODE, FloatingPetService.MODE_BUILT_IN).apply()
+    private fun select3dCharacter() {
+        prefs.edit().putString(FloatingPetService.KEY_CHARACTER_MODE, FloatingPetService.MODE_3D).apply()
         loadPreview()
         if (FloatingPetService.isRunning) {
             startService(Intent(this, FloatingPetService::class.java).setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
         }
-        Toast.makeText(this, R.string.builtin_character_selected, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Karakter kucing 3D berhasil dijadikan karakter aktif.", Toast.LENGTH_SHORT).show()
     }
 
     private fun onPickCharacterClicked() {
