@@ -364,6 +364,18 @@
     </string-array>
     <!-- Papan Tulis Bersama, Rindu & Hemat Baterai -->
     <string name="tab_board">Papan</string>
+    <string name="tab_effect">Efek</string>
+    <string name="fx_idle">Diam</string>
+    <string name="fx_walk">Jalan</string>
+    <string name="fx_trot">Lari kecil</string>
+    <string name="fx_run">Lari</string>
+    <string name="fx_sit">Duduk</string>
+    <string name="fx_meow">Meong</string>
+    <string name="fx_hop">Lompat</string>
+    <string name="fx_shake">Goyang</string>
+    <string name="fx_spin">Putar</string>
+    <string name="fx_pulse">Membesar</string>
+    <string name="fx_sparkle">Kilau</string>
     <string name="board_title">Papan Tulis Kecil</string>
     <string name="board_to_fmt">Untuk %1$s</string>
     <string name="board_to_switch_fmt">Untuk %1$s · ketuk untuk ganti</string>

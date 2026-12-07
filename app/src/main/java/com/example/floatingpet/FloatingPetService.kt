@@ -50,6 +50,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.webkit.WebChromeClient
@@ -115,7 +116,9 @@ class FloatingPetService : Service() {
     private var floatingView: View? = null
     private lateinit var petImage: ImageView
     private lateinit var pet3dView: WebView
-    private lateinit var catActionPanel: View
+    // Menu efek melingkar (tekan lama -> tab Efek). Hilang begitu satu efek dipilih.
+    private var effectMenuView: View? = null
+    private val effectMenuTimeout = Runnable { closeEffectMenu() }
     private lateinit var meowBubble: TextView
     private lateinit var petBadge: TextView
     private lateinit var streakBadge: TextView
@@ -248,16 +251,6 @@ class FloatingPetService : Service() {
         val root = LayoutInflater.from(this).inflate(R.layout.floating_pet_layout, null)
         petImage = root.findViewById(R.id.pet_image)
         pet3dView = root.findViewById(R.id.pet_3d_view)
-        catActionPanel = root.findViewById(R.id.cat_action_panel)
-        root.findViewById<View>(R.id.cat_action_toggle).setOnClickListener {
-            catActionPanel.visibility = if (catActionPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
-        val catActions = mapOf(
-            R.id.cat_anim_idle to "Idle", R.id.cat_anim_walk to "Walk",
-            R.id.cat_anim_trot to "Trot", R.id.cat_anim_run to "Run",
-            R.id.cat_anim_sit to "Sit", R.id.cat_anim_meow to "Meow"
-        )
-        catActions.forEach { (id, clip) -> root.findViewById<View>(id).setOnClickListener { play3dAnimation(clip) } }
         meowBubble = root.findViewById(R.id.meow_bubble)
         petBadge = root.findViewById(R.id.pet_badge)
         streakBadge = root.findViewById(R.id.streak_badge)
@@ -1115,7 +1108,6 @@ class FloatingPetService : Service() {
 
     /** Ketuk karakter: efek sentuh, lalu sapa Api Cinta (sekali sehari), atau buka room / Meow. */
     private fun onPetTap() {
-        if (::catActionPanel.isInitialized && pet3dView.visibility == View.VISIBLE) catActionPanel.visibility = View.VISIBLE
         playTouchEffect()
         if (greetCouples()) return
         openUnreadRoomOrMeow()
@@ -1263,6 +1255,132 @@ class FloatingPetService : Service() {
         view.findViewById<View>(R.id.tab_room).setOnClickListener { openRoomWindow(null) }
         // Tab "Papan": buka Papan Tulis Kecil (hanya untuk room berdua)
         view.findViewById<View>(R.id.tab_board).setOnClickListener { openBoard() }
+        // Tab "Efek": tombol efek melingkari karakter
+        view.findViewById<View>(R.id.tab_effect).setOnClickListener { openEffectMenu() }
+    }
+
+    // =====================================================================
+    // Menu efek melingkar: 6 tombol bulat di sekeliling karakter.
+    // Begitu satu efek dipilih semua tombol langsung hilang agar tidak
+    // menghalangi gerakan. Tidak memilih apa pun -> tertutup sendiri 6 detik.
+    // =====================================================================
+
+    private data class EffectItem(val emoji: String, val label: Int, val key: String)
+
+    private fun effectItems(is3d: Boolean): List<EffectItem> = if (is3d) listOf(
+        EffectItem("😺", R.string.fx_idle, "Idle"),
+        EffectItem("🚶", R.string.fx_walk, "Walk"),
+        EffectItem("🐾", R.string.fx_trot, "Trot"),
+        EffectItem("⚡", R.string.fx_run, "Run"),
+        EffectItem("🪑", R.string.fx_sit, "Sit"),
+        EffectItem("🎵", R.string.fx_meow, "Meow")
+    ) else listOf(
+        // Karakter gambar / GIF milik sendiri tidak punya animasi 3D: efek gerak sederhana
+        EffectItem("⬆️", R.string.fx_hop, "hop"),
+        EffectItem("〰️", R.string.fx_shake, "shake"),
+        EffectItem("🔄", R.string.fx_spin, "spin"),
+        EffectItem("💓", R.string.fx_pulse, "pulse"),
+        EffectItem("✨", R.string.fx_sparkle, "sparkle"),
+        EffectItem("🎵", R.string.fx_meow, "meow")
+    )
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun openEffectMenu() {
+        closeChatInput()
+        closeEffectMenu()
+        val view = floatingView ?: return
+        val is3d = pet3dView.visibility == View.VISIBLE
+        val target: View = if (is3d) pet3dView else petImage
+        val loc = IntArray(2)
+        target.getLocationOnScreen(loc)
+        val btn = dp(54)
+        val radius = maxOf(target.width, target.height) / 2 + dp(38)
+        val size = (radius + btn) * 2
+        val center = size / 2f
+
+        val frame = FrameLayout(this)
+        val items = effectItems(is3d)
+        items.forEachIndexed { i, item ->
+            val angle = -Math.PI / 2 + i * 2 * Math.PI / items.size
+            val b = TextView(this).apply {
+                text = item.emoji + "\n" + getString(item.label)
+                textSize = 9f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setLineSpacing(0f, 0.9f)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#F20D1117"))
+                    setStroke(dp(2), Color.parseColor("#00E5FF"))
+                }
+                scaleX = 0.3f; scaleY = 0.3f; alpha = 0f
+                setOnClickListener {
+                    closeEffectMenu()          // tombol langsung hilang
+                    runEffect(item.key, is3d)  // lalu karakter bergerak bebas
+                }
+            }
+            frame.addView(b, FrameLayout.LayoutParams(btn, btn).apply {
+                leftMargin = (center + Math.cos(angle) * radius - btn / 2).roundToInt()
+                topMargin = (center + Math.sin(angle) * radius - btn / 2).roundToInt()
+            })
+            b.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(i * 35L).setDuration(180).start()
+        }
+        // Ketuk di luar tombol = tutup
+        frame.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_DOWN || e.action == MotionEvent.ACTION_OUTSIDE) closeEffectMenu()
+            true
+        }
+        val params = WindowManager.LayoutParams(
+            size, size, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = loc[0] + target.width / 2 - size / 2
+            y = loc[1] + target.height / 2 - size / 2
+        }
+        try {
+            windowManager.addView(frame, params)
+            effectMenuView = frame
+            wakeUp()
+            resetSleepTimer()
+            mainHandler.postDelayed(effectMenuTimeout, 6000)
+        } catch (e: Exception) {
+            Log.w(TAG, "Menu efek gagal ditampilkan", e)
+        }
+    }
+
+    private fun closeEffectMenu() {
+        mainHandler.removeCallbacks(effectMenuTimeout)
+        val v = effectMenuView ?: return
+        effectMenuView = null
+        try { windowManager.removeView(v) } catch (e: Exception) {}
+    }
+
+    /** Jalankan efek: animasi 3D untuk kucing 3D, atau gerak sederhana untuk gambar/GIF. */
+    private fun runEffect(key: String, is3d: Boolean) {
+        if (is3d) {
+            play3dAnimation(key)
+            if (key == "Meow") playCustomSound()
+            return
+        }
+        wakeUp()
+        resetSleepTimer()
+        val v = petImage
+        v.animate().cancel()
+        when (key) {
+            "hop" -> v.animate().translationY(-dp(26).toFloat()).setDuration(180).withEndAction {
+                v.animate().translationY(0f).setDuration(220).start()
+            }.start()
+            "shake" -> ObjectAnimator.ofFloat(v, "rotation", 0f, -14f, 14f, -10f, 10f, 0f).setDuration(600).start()
+            "spin" -> v.animate().rotationBy(360f).setDuration(600).withEndAction { v.rotation = 0f }.start()
+            "pulse" -> v.animate().scaleX(1.3f).scaleY(1.3f).setDuration(200).withEndAction {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+            }.start()
+            "sparkle" -> playTouchEffect()
+            "meow" -> showMeow()
+        }
     }
 
     private val roomPollRunnable = object : Runnable {
@@ -2608,6 +2726,7 @@ class FloatingPetService : Service() {
     }
 
     override fun onDestroy() {
+        closeEffectMenu()
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) {}
