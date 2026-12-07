@@ -71,6 +71,15 @@
 | ⏳ **Tekan lama** (± 0,4 detik) | Membuka kotak **Chat AI** |
 | ❌ **Tombol X** | Menutup karakter |
 
+
+### 🐱 Pilihan karakter
+
+Di menu utama, bagian **Pilih Tempat Karakter** menyediakan dua pilihan:
+- **Gunakan Kucing Bawaan** untuk kembali memakai karakter default aplikasi.
+- **Pilih Karakter Milik Saya** untuk mengunggah GIF/PNG/JPG dari galeri. File pilihan tetap disimpan di HP dan bisa dipilih kembali dengan mengunggahnya lagi.
+
+Pilihan mode disimpan terpisah dari file karakter kustom, sehingga memilih kucing bawaan tidak menghapus file karakter yang pernah diunggah. Versi ini menambahkan pemilih mode; model 3D penuh dengan mesh dan animasi 3D khusus masih merupakan tahap pengembangan berikutnya.
+
 ### ⏰ Mengatur pengingat
 Di menu aplikasi, bagian **Pengingat dari Kucing**:
 - **+ Tambah Pengingat** → pilih jam → tulis teksnya → Simpan
