@@ -8,19 +8,20 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10131b;color:#fff;font-family:Arial,sans-serif}
 #stage{position:absolute;inset:0 0 100px 0}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-#status{position:absolute;top:12px;left:12px;right:12px;text-align:center;color:#c9d2e3;font-size:13px;text-shadow:0 1px 4px #000}
-#controls{position:absolute;bottom:12px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 8px}
+#status{position:absolute;top:12px;left:12px;right:12px;text-align:center;color:#c9d2e3;font-size:13px;text-shadow:0 1px 4px #000;z-index:2}
+#controls{position:absolute;bottom:12px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 8px;z-index:3}
 button{border:1px solid #48536b;border-radius:20px;background:#202a3b;color:#fff;padding:10px 14px;font-size:13px}
 button.active{background:#7357db;border-color:#a995ff}
 #credit{position:absolute;bottom:68px;left:0;right:0;text-align:center;font-size:10px;color:#8994a8}
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
-</script>
+<!-- Build lama tanpa ES Modules / Import Maps agar kompatibel dengan WebView Android lama. -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
 <div id="stage"></div>
-<div id="status">Memuat model kucing 3D…</div>
+<div id="status">Menyiapkan mesin 3D…</div>
 <div id="credit">Model “Orange Tabby” oleh vinish.dev · CC BY 4.0</div>
 <div id="controls">
 <button data-clip="Idle" class="active">Diam</button>
@@ -30,56 +31,69 @@ button.active{background:#7357db;border-color:#a995ff}
 <button data-clip="Sit">Duduk</button>
 <button data-clip="Meow">Meong</button>
 </div>
-<script type="module">
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-
-const status=document.getElementById('status');
-const stage=document.getElementById('stage');
-const scene=new THREE.Scene();
+<script>
+(function(){
+'use strict';
+var status=document.getElementById('status');
+var stage=document.getElementById('stage');
+function fail(message){status.textContent=message;}
+if(!window.THREE){fail('Mesin 3D gagal dimuat. Periksa akses ke CDN lalu coba lagi.');return;}
+if(!THREE.GLTFLoader||!THREE.OrbitControls){fail('Komponen 3D tidak lengkap. Periksa koneksi internet lalu buka ulang.');return;}
+var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x10131b);
-const camera=new THREE.PerspectiveCamera(35,stage.clientWidth/Math.max(1,stage.clientHeight),0.01,100);
+var camera=new THREE.PerspectiveCamera(35,stage.clientWidth/Math.max(1,stage.clientHeight),0.01,100);
 camera.position.set(0,0.65,1.65);
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+var renderer;
+try{
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+}catch(e){fail('HP tidak dapat menjalankan WebGL untuk preview 3D.');return;}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.setSize(stage.clientWidth,stage.clientHeight);
-renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
 stage.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x55566a,2.1));
-const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(2,4,3);scene.add(key);
-const fill=new THREE.DirectionalLight(0xffb36b,1.2);fill.position.set(-3,1,-2);scene.add(fill);
-const ground=new THREE.Mesh(new THREE.CircleGeometry(0.48,48),new THREE.MeshStandardMaterial({color:0x242b3b,roughness:0.95}));
+var key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(2,4,3);scene.add(key);
+var fill=new THREE.DirectionalLight(0xffb36b,1.2);fill.position.set(-3,1,-2);scene.add(fill);
+var ground=new THREE.Mesh(new THREE.CircleGeometry(0.48,48),new THREE.MeshStandardMaterial({color:0x242b3b,roughness:0.95}));
 ground.rotation.x=-Math.PI/2;ground.position.y=-0.015;scene.add(ground);
-const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;controls.target.set(0,0.27,0);controls.minDistance=0.8;controls.maxDistance=3.2;controls.maxPolarAngle=Math.PI*0.82;
-let mixer=null,actions={},active=null;
+var orbit=new THREE.OrbitControls(camera,renderer.domElement);
+orbit.enableDamping=true;orbit.target.set(0,0.27,0);orbit.minDistance=0.8;orbit.maxDistance=3.2;orbit.maxPolarAngle=Math.PI*0.82;
+var mixer=null,actions={},active=null;
 function play(name){
- const action=actions[name];if(!action)return;
+ var action=actions[name];if(!action)return;
  action.reset().fadeIn(0.2).play();
  if(active&&active!==action)active.fadeOut(0.2);
  active=action;
- document.querySelectorAll('button[data-clip]').forEach(b=>b.classList.toggle('active',b.dataset.clip===name));
+ var buttons=document.querySelectorAll('button[data-clip]');
+ for(var i=0;i<buttons.length;i++)buttons[i].classList.toggle('active',buttons[i].getAttribute('data-clip')===name);
 }
-document.querySelectorAll('button[data-clip]').forEach(b=>b.addEventListener('click',()=>play(b.dataset.clip)));
-new GLTFLoader().load('https://vinish-models.pages.dev/cats/orange-tabby.glb',gltf=>{
- const model=gltf.scene;
- model.position.set(0,0,0);
- model.scale.setScalar(1.25);
- scene.add(model);
+var buttons=document.querySelectorAll('button[data-clip]');
+for(var i=0;i<buttons.length;i++)buttons[i].addEventListener('click',function(){play(this.getAttribute('data-clip'));});
+status.textContent='Mengunduh model kucing 3D…';
+var loader=new THREE.GLTFLoader();
+loader.load('https://vinish-models.pages.dev/cats/orange-tabby.glb',function(gltf){
+ var model=gltf.scene;
+ model.position.set(0,0,0);model.scale.setScalar(1.25);scene.add(model);
  mixer=new THREE.AnimationMixer(model);
- gltf.animations.forEach(clip=>{actions[clip.name]=mixer.clipAction(clip)});
+ gltf.animations.forEach(function(clip){actions[clip.name]=mixer.clipAction(clip);});
  status.textContent='Kucing siap! Putar, zoom, dan coba animasinya.';
  play(actions.Idle?'Idle':Object.keys(actions)[0]);
-},xhr=>{if(xhr.total)status.textContent='Memuat model… '+Math.round(xhr.loaded/xhr.total*100)+'%'},err=>{
- console.error(err);status.textContent='Model gagal dimuat. Periksa koneksi internet lalu buka ulang preview.';
+},function(xhr){
+ if(xhr.total>0)status.textContent='Mengunduh model… '+Math.round(xhr.loaded/xhr.total*100)+'%';
+},function(err){
+ if(window.console)console.error('Gagal memuat model 3D',err);
+ fail('Model gagal diunduh. Coba jaringan lain atau buka preview kembali.');
 });
-const clock=new THREE.Clock();
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),0.05);if(mixer)mixer.update(dt);controls.update();renderer.render(scene,camera)}
+var clock=new THREE.Clock();
+function frame(){window.requestAnimationFrame(frame);var dt=Math.min(clock.getDelta(),0.05);if(mixer)mixer.update(dt);orbit.update();renderer.render(scene,camera);}
 frame();
-new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();renderer.setSize(w,h)}).observe(stage);
+window.addEventListener('resize',function(){
+ var w=stage.clientWidth,h=Math.max(1,stage.clientHeight);
+ camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+});
+})();
 </script>
 </body>
 </html>
