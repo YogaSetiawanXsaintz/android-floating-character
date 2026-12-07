@@ -10,7 +10,7 @@
 (function(){
   if(!window.THREE||!THREE.GLTFLoader||!window.YF3D)return;
   // __ANIMAL__ diganti aplikasi dengan hewan pilihan (cat, pug, fox, pig, llama, cow, horse, duck)
-  var yf=YF3D.create({el:document.body,animal:'__ANIMAL__',background:null,onReady:function(api){
+  var yf=YF3D.create({el:document.body,animal:'__ANIMAL__',style:'__STYLE__',background:null,onReady:function(api){
     try{ if(window.YFAndroid)YFAndroid.onBounds(JSON.stringify(api.bounds())); }catch(e){}
   }});
   // Dipanggil dari aplikasi (FloatingPetService)

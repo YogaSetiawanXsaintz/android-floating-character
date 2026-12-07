@@ -379,6 +379,7 @@
     <string name="fx_look">Lihat</string>
     <string name="fx_jump">Lompat</string>
     <string name="fx_eat">Makan</string>
+    <string name="fx_attack">Serang</string>
     <string name="fx_sound">Suara</string>
     <string name="fx_spin360">Putar 360°</string>
     <string name="fx_view3d">Lihat 3D</string>
@@ -400,4 +401,22 @@
     <string name="miss_sign">Pacarmu kangen nih, jangan diem aja.</string>
     <string name="miss_from_fmt">(dari %1$s ♥)</string>
     <string name="miss_sent_fmt">Rindu terkirim ke %1$s ♥</string>
+    <!-- Menu utama (kartu ubin) -->
+    <string name="menu_tagline">Teman melayang di layar</string>
+    <string name="menu_section_character">Karakter</string>
+    <string name="menu_section_features">Fitur</string>
+    <string name="menu_pick_3d">Pilih 3D</string>
+    <string name="menu_pick_image">Gambar</string>
+    <string name="menu_sound">Suara</string>
+    <string name="menu_chat_ai">Chat AI</string>
+    <string name="menu_effects">Efek &amp; interaksi</string>
+    <string name="menu_streak">Api Cinta</string>
+    <string name="menu_notif">Notifikasi</string>
+    <string name="menu_char_3d_fmt">%1$s 3D</string>
+    <string name="menu_char_custom">Gambar milikmu</string>
+    <string name="menu_state_on">Sedang melayang</string>
+    <string name="menu_state_off">Belum tampil</string>
+    <string name="menu_state_no_permission">Ketuk sakelar untuk memberi izin tampil</string>
+    <string name="menu_chat_on">Aktif</string>
+    <string name="menu_chat_off">Nonaktif</string>
 </resources>

@@ -10,9 +10,13 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10131b;col
 #chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1.5px solid #48536b;border-radius:18px;background:#1a2232;color:#c9d2e3;padding:8px 13px;font-size:13px}
 .chip.active{border-color:#00E5FF;color:#00E5FF}
-#stage{position:absolute;top:56px;left:0;right:0;bottom:128px}
+#styles{position:absolute;top:54px;left:12px;right:12px;display:flex;background:#1a2232;border-radius:14px;padding:3px;z-index:3}
+.st{flex:1;text-align:center;padding:8px 0;border-radius:11px;font-size:13px;color:#c9d2e3}
+.st.active{background:#2c3850;color:#fff;font-weight:bold}
+.chip b{background:#ff4d6d;color:#fff;font-size:9px;border-radius:6px;padding:1px 4px;margin-left:5px;vertical-align:2px}
+#stage{position:absolute;top:100px;left:0;right:0;bottom:128px}
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
-#status{position:absolute;top:64px;left:12px;right:12px;text-align:center;color:#c9d2e3;font-size:13px;text-shadow:0 1px 4px #000;z-index:2;pointer-events:none}
+#status{position:absolute;top:108px;left:12px;right:12px;text-align:center;color:#c9d2e3;font-size:13px;text-shadow:0 1px 4px #000;z-index:2;pointer-events:none}
 #hint{position:absolute;bottom:128px;right:12px;font-size:11px;color:#8994a8;z-index:2}
 #controls{position:absolute;bottom:34px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 8px;z-index:3}
 button{border:1px solid #48536b;border-radius:20px;background:#202a3b;color:#fff;padding:10px 14px;font-size:13px}
@@ -26,6 +30,7 @@ button.active{background:#7357db;border-color:#a995ff}
 </head>
 <body>
 <div id="chips"></div>
+<div id="styles"><div class="st" data-s="normal">Normal</div><div class="st" data-s="lucu">🥰 Lucu</div><div class="st" data-s="ganas">😠 Ganas</div></div>
 <div id="stage"></div>
 <div id="status">Menyiapkan mesin 3D…</div>
 <div id="hint">Geser untuk memutar · cubit untuk zoom</div>
@@ -37,9 +42,16 @@ button.active{background:#7357db;border-color:#a995ff}
 var status=document.getElementById('status'),stage=document.getElementById('stage'),controls=document.getElementById('controls'),chips=document.getElementById('chips');
 if(!window.THREE||!THREE.GLTFLoader||!window.YF3D){status.textContent='Mesin 3D gagal dimuat.';return;}
 document.getElementById('credit').textContent=YF3D.CREDITS;
-var current='__ANIMAL__',yf=null;
+var current='__ANIMAL__',style='__STYLE__',yf=null;
+if(!YF3D.STYLES[style])style='normal';
+var sts=document.querySelectorAll('.st');
+function markStyle(){for(var i=0;i<sts.length;i++)sts[i].classList.toggle('active',sts[i].getAttribute('data-s')===style);}
+for(var i=0;i<sts.length;i++)sts[i].onclick=function(){style=this.getAttribute('data-s');markStyle();
+  try{ if(window.YFAndroid)YFAndroid.onStyle(style); }catch(e){}
+  if(yf&&yf.setStyle)yf.setStyle(style);};
+markStyle();
 YF3D.ORDER.forEach(function(id){
-  var b=document.createElement('div');b.className='chip';b.textContent=YF3D.ANIMALS[id].name;b.setAttribute('data-id',id);
+  var b=document.createElement('div');b.className='chip';b.textContent=YF3D.ANIMALS[id].name;if(YF3D.NEW.indexOf(id)>=0){var n=document.createElement('b');n.textContent='BARU';b.appendChild(n);}b.setAttribute('data-id',id);
   b.onclick=function(){select(id);};chips.appendChild(b);
 });
 function select(id){
@@ -50,7 +62,7 @@ function select(id){
   stage.innerHTML='';controls.innerHTML='';
   var info=YF3D.ANIMALS[id];
   status.textContent='Memuat '+info.name+'…';
-  yf=YF3D.create({el:stage,animal:id,orbit:true,background:0x10131b,margin:1.25,
+  yf=YF3D.create({el:stage,animal:id,style:style,orbit:true,background:0x10131b,margin:1.25,
     onProgress:function(p){status.textContent='Memuat '+info.name+'… '+p+'%';},
     onError:function(m){status.textContent=m;},
     onReady:function(api){

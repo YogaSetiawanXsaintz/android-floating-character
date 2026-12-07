@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tema Dark Mode: background #0D1117, teks putih, aksen neon -->
-<!-- ScrollView: agar semua isi tetap bisa dilihat di HP berlayar kecil -->
+<!-- Menu utama gaya "kartu ubin": logo + kartu karakter aktif (sakelar tampil) + ubin Karakter & Fitur -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -10,19 +9,55 @@
 <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center"
     android:orientation="vertical"
-    android:paddingLeft="24dp"
-    android:paddingRight="24dp"
-    android:paddingTop="16dp"
-    android:paddingBottom="24dp">
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp"
+    android:paddingTop="18dp"
+    android:paddingBottom="18dp">
+
+    <!-- Kepala: logo + nama aplikasi -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_app_logo" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/menu_tagline"
+                android:textColor="#8B949E"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
 
     <!-- Banner "Update tersedia" (muncul hanya bila ada versi baru) -->
     <TextView
         android:id="@+id/tv_update_banner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
+        android:layout_marginTop="12dp"
         android:background="@drawable/bg_chat_input"
         android:padding="12dp"
         android:textColor="#00E5FF"
@@ -30,208 +65,176 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
-    <!-- Preview karakter aktif (PNG/GIF kustom dari galeri, atau default) -->
-    <ImageView
-        android:id="@+id/img_preview"
-        android:layout_width="110dp"
-        android:layout_height="110dp"
-        android:contentDescription="@string/pet_desc"
-        android:src="@drawable/pet" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/app_name"
-        android:textColor="#FFFFFF"
-        android:textSize="28sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="@string/app_subtitle"
-        android:textColor="#8B949E"
-        android:textSize="14sp" />
-
-    <TextView
-        android:id="@+id/status_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp" />
-
-    <!-- Status Chat AI (hijau neon = aktif, merah = API key belum diset) -->
-    <TextView
-        android:id="@+id/chat_status"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="@string/chat_status_no_key"
-        android:textSize="12sp" />
-
-    <!-- Tombol ke halaman Pengaturan Chat AI (dikunci PIN) -->
-    <Button
-        android:id="@+id/btn_ai_settings"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_chat_input"
-        android:drawableStart="@drawable/ic_lock"
-        android:drawablePadding="8dp"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:text="@string/btn_ai_settings"
-        android:textAllCaps="false"
-        android:textColor="#00E5FF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <!-- Tombol ke halaman Efek & Interaksi (warna, teks, gerak, ukuran, pengingat) -->
-    <Button
-        android:id="@+id/btn_effects"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_chat_input"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:text="@string/btn_effects"
-        android:textAllCaps="false"
-        android:textColor="#00E5FF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <!-- Tombol ke halaman Api Cinta (love streak berdua) -->
-    <Button
-        android:id="@+id/btn_streak"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_chat_input"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:text="@string/btn_streak"
-        android:textAllCaps="false"
-        android:textColor="#FF8A3D"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <!-- Tombol ke Pengaturan notifikasi -->
-    <Button
-        android:id="@+id/btn_notif"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_chat_input"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:text="@string/btn_notif"
-        android:textAllCaps="false"
-        android:textColor="#00E5FF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="PILIH TEMPAT KARAKTER"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Pilih karakter 3D atau gunakan gambar / GIF milikmu sendiri."
-        android:textColor="#8B949E"
-        android:textSize="12sp" />
-
-    <Button
-        android:id="@+id/btn_builtin"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:backgroundTint="#7C4DFF"
-        android:text="🐈 Gunakan Karakter 3D"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF" />
-
-    <Button
-        android:id="@+id/btn_cat_3d_preview"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:backgroundTint="#159A8C"
-        android:text="👀 Preview &amp; Atur Animasi Karakter 3D"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF" />
-
-    <Button
-        android:id="@+id/btn_pick"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#00E5FF"
-        android:text="🖼️ Pilih Karakter Milik Saya (GIF / PNG / JPG)"
-        android:textAllCaps="false"
-        android:textColor="#0D1117"
-        android:textStyle="bold" />
-
-    <!-- Fitur 1: tombol ganti suara meow (di bawah tombol pilih karakter) -->
-    <Button
-        android:id="@+id/btn_sound"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#00E676"
-        android:text="@string/btn_change_sound"
-        android:textColor="#0D1117"
-        android:textStyle="bold" />
-
-    <Button
-        android:id="@+id/btn_start"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#7C4DFF"
-        android:text="@string/btn_show_pet"
-        android:textColor="#0D1117"
-        android:textStyle="bold" />
-
-    <Button
-        android:id="@+id/btn_stop"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="#37474F"
-        android:text="@string/btn_stop_pet"
-        android:textColor="#FFFFFF" />
-
-
-
-    <TextView
+    <!-- Kartu karakter aktif + sakelar tampilkan / sembunyikan -->
+    <LinearLayout
+        android:id="@+id/card_character"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
+        android:background="@drawable/bg_tile"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="12dp">
+
+        <ImageView
+            android:id="@+id/img_preview"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:background="@drawable/bg_thumb"
+            android:contentDescription="@string/pet_desc"
+            android:padding="2dp"
+            android:scaleType="fitCenter" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_char_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_char_style"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:paddingLeft="7dp"
+                android:paddingRight="7dp"
+                android:paddingTop="1dp"
+                android:paddingBottom="1dp"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/status_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:textColor="#8B949E"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/sw_pet"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/btn_show_pet"
+            android:thumbTint="#FFFFFF"
+            android:trackTint="@color/switch_track" />
+    </LinearLayout>
+
+    <!-- ===== Karakter ===== -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/menu_section_character"
+        android:textColor="#8B949E"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/btn_cat_3d_preview" style="@style/MenuTile"
+            android:layout_marginEnd="5dp">
+            <TextView style="@style/MenuTileIcon" android:text="🧊" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_pick_3d" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btn_pick" style="@style/MenuTile"
+            android:layout_marginStart="5dp" android:layout_marginEnd="5dp">
+            <TextView style="@style/MenuTileIcon" android:text="🖼️" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_pick_image" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btn_sound" style="@style/MenuTile"
+            android:layout_marginStart="5dp">
+            <TextView style="@style/MenuTileIcon" android:text="🎵" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_sound" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ===== Fitur ===== -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/menu_section_features"
+        android:textColor="#8B949E"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/btn_ai_settings" style="@style/MenuTile"
+            android:layout_marginEnd="5dp">
+            <TextView style="@style/MenuTileIcon" android:text="🤖" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_chat_ai" />
+            <TextView
+                android:id="@+id/chat_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btn_effects" style="@style/MenuTile"
+            android:layout_marginStart="5dp">
+            <TextView style="@style/MenuTileIcon" android:text="✨" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_effects" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/btn_streak" style="@style/MenuTile"
+            android:layout_marginEnd="5dp">
+            <TextView style="@style/MenuTileIcon" android:text="🔥" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_streak" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btn_notif" style="@style/MenuTile"
+            android:layout_marginStart="5dp">
+            <TextView style="@style/MenuTileIcon" android:text="🔔" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_notif" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
         android:gravity="center"
         android:text="@string/how_to_hint"
-        android:textColor="#8B949E"
-        android:textSize="12sp" />
+        android:textColor="#59636E"
+        android:textSize="11sp" />
 
-        <!-- Versi aplikasi + cek update manual -->
-        <TextView
-            android:id="@+id/tv_version"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:gravity="center"
-            android:padding="8dp"
-            android:textColor="#00E5FF"
-            android:textSize="13sp" />
+    <!-- Versi aplikasi + cek update manual -->
+    <TextView
+        android:id="@+id/tv_version"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:padding="8dp"
+        android:textColor="#00E5FF"
+        android:textSize="13sp" />
 </LinearLayout>
 </ScrollView>

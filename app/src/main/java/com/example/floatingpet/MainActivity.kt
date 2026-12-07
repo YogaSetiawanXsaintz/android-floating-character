@@ -49,10 +49,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var chatStatus: TextView
     private lateinit var imgPreview: ImageView
-    private lateinit var btnPick: Button
-    private lateinit var btnSound: Button
-    private lateinit var btnStart: Button
-    private lateinit var btnStop: Button
+    private lateinit var swPet: androidx.appcompat.widget.SwitchCompat
+    private lateinit var tvCharName: TextView
+    private lateinit var tvCharStyle: TextView
+    /** true saat sakelar diubah dari kode (bukan oleh jari pengguna). */
+    private var settingSwitch = false
     private lateinit var updateChecker: UpdateChecker
 
     private val prefs by lazy {
@@ -87,14 +88,16 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.status_text)
         chatStatus = findViewById(R.id.chat_status)
         imgPreview = findViewById(R.id.img_preview)
-        btnPick = findViewById(R.id.btn_pick)
-        findViewById<Button>(R.id.btn_builtin).setOnClickListener { select3dCharacter() }
-        findViewById<Button>(R.id.btn_cat_3d_preview).setOnClickListener {
+        tvCharName = findViewById(R.id.tv_char_name)
+        tvCharStyle = findViewById(R.id.tv_char_style)
+        swPet = findViewById(R.id.sw_pet)
+        findViewById<android.view.View>(R.id.btn_cat_3d_preview).setOnClickListener {
             startActivity(Intent(this, Cat3DPreviewActivity::class.java))
         }
-        btnSound = findViewById(R.id.btn_sound)
-        btnStart = findViewById(R.id.btn_start)
-        btnStop = findViewById(R.id.btn_stop)
+        // Kartu karakter: ketuk = buka halaman Pilih 3D
+        findViewById<android.view.View>(R.id.card_character).setOnClickListener {
+            startActivity(Intent(this, Cat3DPreviewActivity::class.java))
+        }
 
         // Versi aplikasi + cek update (otomatis saat dibuka, atau ketuk tulisan versi)
         updateChecker = UpdateChecker(this)
@@ -114,34 +117,38 @@ class MainActivity : AppCompatActivity() {
         // Notifikasi pesan / sapaan / update walau aplikasi ditutup
         NotifyCenter.apply(this)
         askNotificationOnce()
-        findViewById<Button>(R.id.btn_notif).setOnClickListener {
+        findViewById<android.view.View>(R.id.btn_notif).setOnClickListener {
             startActivity(Intent(this, NotifySettingsActivity::class.java))
         }
 
-        btnStart.setOnClickListener {
-            if (Settings.canDrawOverlays(this)) {
-                startFloatingPet()
+        // Sakelar di kartu karakter: tampilkan / sembunyikan karakter melayang
+        swPet.setOnCheckedChangeListener { _, checked ->
+            if (settingSwitch) return@setOnCheckedChangeListener
+            if (checked) {
+                if (Settings.canDrawOverlays(this)) {
+                    startFloatingPet()
+                } else {
+                    setSwitch(false)
+                    requestOverlayPermission()
+                }
             } else {
-                requestOverlayPermission()
+                stopService(Intent(this, FloatingPetService::class.java))
+                Toast.makeText(this, getString(R.string.pet_stopped), Toast.LENGTH_SHORT).show()
             }
+            refreshStateText(checked && Settings.canDrawOverlays(this))
         }
 
-        btnStop.setOnClickListener {
-            stopService(Intent(this, FloatingPetService::class.java))
-            Toast.makeText(this, getString(R.string.pet_stopped), Toast.LENGTH_SHORT).show()
-        }
-
-        btnPick.setOnClickListener { onPickCharacterClicked() }
-        btnSound.setOnClickListener { openSoundPicker() }
+        findViewById<android.view.View>(R.id.btn_pick).setOnClickListener { onPickCharacterClicked() }
+        findViewById<android.view.View>(R.id.btn_sound).setOnClickListener { openSoundPicker() }
         // Pengaturan Chat AI (OpenRouter) dipindah ke halaman sendiri yang dikunci PIN
-        findViewById<Button>(R.id.btn_ai_settings).setOnClickListener {
+        findViewById<android.view.View>(R.id.btn_ai_settings).setOnClickListener {
             startActivity(Intent(this, AiSettingsActivity::class.java))
         }
         // Ukuran, gerak, warna, teks interaktif & pengingat -> halaman Efek & Interaksi
-        findViewById<Button>(R.id.btn_streak).setOnClickListener {
+        findViewById<android.view.View>(R.id.btn_streak).setOnClickListener {
             startActivity(Intent(this, StreakActivity::class.java))
         }
-        findViewById<Button>(R.id.btn_effects).setOnClickListener {
+        findViewById<android.view.View>(R.id.btn_effects).setOnClickListener {
             startActivity(Intent(this, EffectsActivity::class.java))
         }
 
@@ -196,22 +203,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshUi() {
-        val granted = Settings.canDrawOverlays(this)
-        statusText.text = getString(
-            if (granted) R.string.status_granted else R.string.status_not_granted
-        )
-        btnStart.text = getString(
-            if (granted) R.string.btn_show_pet else R.string.btn_grant_permission
-        )
+        val running = FloatingPetService.isRunning && Settings.canDrawOverlays(this)
+        setSwitch(running)
+        refreshStateText(running)
         refreshChatStatus()
+    }
+
+    private fun setSwitch(on: Boolean) {
+        settingSwitch = true
+        swPet.isChecked = on
+        settingSwitch = false
+    }
+
+    private fun refreshStateText(running: Boolean) {
+        statusText.text = getString(
+            when {
+                running -> R.string.menu_state_on
+                !Settings.canDrawOverlays(this) -> R.string.menu_state_no_permission
+                else -> R.string.menu_state_off
+            }
+        )
+        statusText.setTextColor(Color.parseColor(if (running) "#00E5FF" else "#8B949E"))
     }
 
     /** Status Chat AI: aktif bila ada API key (isian di aplikasi atau bawaan build). */
     private fun refreshChatStatus() {
         val ready = FloatingPetService.resolveApiKey(this).isNotBlank()
-        chatStatus.text = getString(
-            if (ready) R.string.chat_status_ready else R.string.chat_status_no_key
-        )
+        chatStatus.text = getString(if (ready) R.string.menu_chat_on else R.string.menu_chat_off)
         chatStatus.setTextColor(
             if (ready) Color.parseColor("#00E676") else Color.parseColor("#FF7B72")
         )
@@ -223,16 +241,31 @@ class MainActivity : AppCompatActivity() {
         val customMode = prefs.getString(FloatingPetService.KEY_CHARACTER_MODE, null)
             ?: if (customPath != null) FloatingPetService.MODE_CUSTOM else FloatingPetService.MODE_3D
         if (customMode == FloatingPetService.MODE_CUSTOM && customPath != null && File(customPath).exists()) {
-            imgPreview.visibility = android.view.View.VISIBLE
             val file = File(customPath)
             Glide.with(this).load(file)
                 .signature(ObjectKey(file.lastModified()))
                 .into(imgPreview)
+            tvCharName.text = getString(R.string.menu_char_custom)
+            tvCharStyle.visibility = android.view.View.GONE
         } else {
-            // Jangan tampilkan ikon/logo aplikasi seolah-olah itu karakter.
-            Glide.with(this).clear(imgPreview)
-            imgPreview.setImageDrawable(null)
-            imgPreview.visibility = android.view.View.GONE
+            val animal = Yf3d.normalize(prefs.getString(FloatingPetService.KEY_ANIMAL, "cat"))
+            val style = Yf3d.normalizeStyle(prefs.getString(FloatingPetService.KEY_STYLE, "normal"))
+            val thumb = Yf3d.thumbPath(this, animal, style)
+            if (thumb != null) Glide.with(this).load(Uri.parse(thumb)).into(imgPreview)
+            else Glide.with(this).load(R.drawable.pet).into(imgPreview)
+            tvCharName.text = getString(R.string.menu_char_3d_fmt, Yf3d.name(animal))
+            tvCharStyle.visibility = android.view.View.VISIBLE
+            tvCharStyle.text = Yf3d.styleName(style)
+            val (bg, fg) = when (style) {
+                "lucu" -> "#3A1830" to "#FF8FC0"
+                "ganas" -> "#3A1212" to "#FF6B6B"
+                else -> "#232C37" to "#C9D1D9"
+            }
+            tvCharStyle.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor(bg))
+                cornerRadius = 7 * resources.displayMetrics.density
+            }
+            tvCharStyle.setTextColor(Color.parseColor(fg))
         }
     }
 

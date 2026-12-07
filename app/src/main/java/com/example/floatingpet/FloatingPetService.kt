@@ -148,6 +148,8 @@ class FloatingPetService : Service() {
     @Volatile private var petBounds = floatArrayOf(0f, 0f, 0f, 0f)
     /** Hewan 3D yang aktif (cat, pug, fox, pig, llama, cow, horse, duck). */
     private var currentAnimal = "cat"
+    /** Gaya karakter 3D: normal, lucu, ganas. */
+    private var currentStyle = "normal"
     private var lastPetInnerX = Int.MIN_VALUE
     private var stackGravity = Gravity.CENTER_HORIZONTAL
     private var dragInitialX = 0
@@ -835,9 +837,10 @@ class FloatingPetService : Service() {
             pet3dView.webViewClient = Yf3d.client(this)
             pet3dView.addJavascriptInterface(petJs, "YFAndroid")
             currentAnimal = Yf3d.normalize(p.getString(KEY_ANIMAL, "cat"))
+            currentStyle = Yf3d.normalizeStyle(p.getString(KEY_STYLE, "normal"))
             pet3dView.loadDataWithBaseURL(
                 Yf3d.BASE_URL,
-                Yf3d.html(this, "floating.html", currentAnimal),
+                Yf3d.html(this, "floating.html", currentAnimal, currentStyle),
                 "text/html",
                 "UTF-8",
                 null
@@ -1470,6 +1473,7 @@ class FloatingPetService : Service() {
                 "Look" -> EffectItem("👀", getString(R.string.fx_look), k)
                 "Jump" -> EffectItem("⬆️", getString(R.string.fx_jump), k)
                 "Eat" -> EffectItem("🍎", getString(R.string.fx_eat), k)
+                "Attack" -> EffectItem("💥", getString(R.string.fx_attack), k)
                 else -> EffectItem("🔊", getString(R.string.fx_sound), k)
             }
         }
@@ -1623,7 +1627,7 @@ class FloatingPetService : Service() {
                 "Meow", "Sound" -> {
                     play3dAnimation(key)
                     playCustomSound()
-                    showBubble(Yf3d.sound(currentAnimal), 2500L)
+                    showBubble(if (currentStyle == "ganas") "Grrr!" else Yf3d.sound(currentAnimal), 2500L)
                 }
                 else -> play3dAnimation(key)
             }
@@ -3106,6 +3110,8 @@ class FloatingPetService : Service() {
         const val KEY_CHARACTER_MODE = "character_mode"
         /** Hewan 3D pilihan: cat, pug, fox, pig, llama, cow, horse, duck. */
         const val KEY_ANIMAL = "animal_3d"
+        /** Gaya karakter 3D: normal, lucu, ganas. */
+        const val KEY_STYLE = "style_3d"
         const val MODE_BUILT_IN = "built_in"
         const val MODE_3D = "3d"
         const val MODE_CUSTOM = "custom"
