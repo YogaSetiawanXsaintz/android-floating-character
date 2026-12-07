@@ -760,9 +760,11 @@ class FloatingPetService : Service() {
      *    atau pet.gif jika nanti diganti; Glide otomatis menganimasikan GIF).
      */
     private fun loadPetImage() {
-        val customPath = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getString(KEY_CUSTOM_PET_PATH, null)
-        if (customPath != null && File(customPath).exists()) {
+        val p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val customPath = p.getString(KEY_CUSTOM_PET_PATH, null)
+        val mode = p.getString(KEY_CHARACTER_MODE, null)
+            ?: if (customPath != null) MODE_CUSTOM else MODE_BUILT_IN
+        if (mode == MODE_CUSTOM && customPath != null && File(customPath).exists()) {
             val file = File(customPath)
             Glide.with(this).load(file)
                 .signature(ObjectKey(file.lastModified())) // cegah cache lama saat gambar diganti
@@ -2614,6 +2616,9 @@ class FloatingPetService : Service() {
         // Nama file SharedPreferences & key yang dipakai bersama MainActivity
         const val PREFS_NAME = "floating_pet_prefs"
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
+        const val KEY_CHARACTER_MODE = "character_mode"
+        const val MODE_BUILT_IN = "built_in"
+        const val MODE_CUSTOM = "custom"
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
         const val KEY_PET_SIZE = "pet_size"
         const val KEY_LAST_CRASH = "last_crash"
