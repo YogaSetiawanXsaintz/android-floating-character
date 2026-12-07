@@ -2613,6 +2613,12 @@ class FloatingPetService : Service() {
         chatEditText = null
         closeRoomWindow()
         if (::petImage.isInitialized) Glide.with(applicationContext).clear(petImage)
+        if (::pet3dView.isInitialized) {
+            pet3dView.stopLoading()
+            pet3dView.loadUrl("about:blank")
+            pet3dView.removeAllViews()
+            pet3dView.destroy()
+        }
         // Wajib: hapus view dari window agar tidak terjadi leak
         floatingView?.let { windowManager.removeView(it) }
         floatingView = null
