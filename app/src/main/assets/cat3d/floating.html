@@ -8,7 +8,7 @@
  if(!window.THREE||!THREE.GLTFLoader)return;
  var scene=new THREE.Scene();
  var camera=new THREE.PerspectiveCamera(34,1,0.01,100);
- camera.position.set(0,0.58,1.8);
+ camera.position.set(0,0.52,1.25);
  var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
  renderer.setSize(window.innerWidth,window.innerHeight);
@@ -23,11 +23,13 @@
  var mixer=null;
  var loader=new THREE.GLTFLoader();
  loader.load('https://vinish-models.pages.dev/cats/orange-tabby.glb',function(gltf){
-   var model=gltf.scene;model.scale.setScalar(1.25);model.position.set(0,-0.12,0);scene.add(model);
+   var model=gltf.scene;model.scale.setScalar(1.55);model.position.set(0,-0.12,0);scene.add(model);
    mixer=new THREE.AnimationMixer(model);
    var idle=gltf.animations.find(function(c){return c.name==='Idle';})||gltf.animations[0];
-   if(idle)mixer.clipAction(idle).play();
+   if(idle){var a=mixer.clipAction(idle);a.play();window.currentCatAction=a;}
+   window.catActions={};gltf.animations.forEach(function(clip){window.catActions[clip.name]=mixer.clipAction(clip);});
  },undefined,function(err){if(window.console)console.error('Floating 3D cat load failed',err);});
+ window.playCatAnimation=function(name){if(!mixer||!window.catActions)return;var action=window.catActions[name];if(!action){var lower=String(name).toLowerCase();Object.keys(window.catActions).some(function(k){if(k.toLowerCase().indexOf(lower)!==-1){action=window.catActions[k];return true;}return false;});}if(!action)return;action.reset().fadeIn(0.18).play();if(window.currentCatAction&&window.currentCatAction!==action)window.currentCatAction.fadeOut(0.18);window.currentCatAction=action;};
  var clock=new THREE.Clock();
  function resize(){var w=Math.max(1,window.innerWidth),h=Math.max(1,window.innerHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
  window.addEventListener('resize',resize);
