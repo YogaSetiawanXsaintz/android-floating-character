@@ -167,7 +167,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:backgroundTint="#159A8C"
-        android:text="👀 Preview & Atur Animasi Kucing 3D"
+        android:text="👀 Preview &amp; Atur Animasi Kucing 3D"
         android:textAllCaps="false"
         android:textColor="#FFFFFF" />
 
