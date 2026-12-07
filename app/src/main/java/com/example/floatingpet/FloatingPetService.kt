@@ -52,6 +52,9 @@ import android.widget.Toast
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.gif.GifDrawable
 import com.bumptech.glide.signature.ObjectKey
@@ -111,6 +114,7 @@ class FloatingPetService : Service() {
     private lateinit var layoutParams: WindowManager.LayoutParams
     private var floatingView: View? = null
     private lateinit var petImage: ImageView
+    private lateinit var pet3dView: WebView
     private lateinit var meowBubble: TextView
     private lateinit var petBadge: TextView
     private lateinit var streakBadge: TextView
@@ -242,6 +246,7 @@ class FloatingPetService : Service() {
         //    Kotak Chat AI TIDAK berada di layout ini (window terpisah).
         val root = LayoutInflater.from(this).inflate(R.layout.floating_pet_layout, null)
         petImage = root.findViewById(R.id.pet_image)
+        pet3dView = root.findViewById(R.id.pet_3d_view)
         meowBubble = root.findViewById(R.id.meow_bubble)
         petBadge = root.findViewById(R.id.pet_badge)
         streakBadge = root.findViewById(R.id.streak_badge)
@@ -763,14 +768,36 @@ class FloatingPetService : Service() {
         val p = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val customPath = p.getString(KEY_CUSTOM_PET_PATH, null)
         val mode = p.getString(KEY_CHARACTER_MODE, null)
-            ?: if (customPath != null) MODE_CUSTOM else MODE_BUILT_IN
+            ?: if (customPath != null) MODE_CUSTOM else MODE_3D
+
         if (mode == MODE_CUSTOM && customPath != null && File(customPath).exists()) {
+            pet3dView.visibility = View.GONE
+            petImage.alpha = 1f
             val file = File(customPath)
             Glide.with(this).load(file)
-                .signature(ObjectKey(file.lastModified())) // cegah cache lama saat gambar diganti
+                .signature(ObjectKey(file.lastModified()))
                 .into(petImage)
         } else {
-            Glide.with(this).load(R.drawable.pet).into(petImage)
+            // Karakter utama adalah model kucing 3D yang sama dengan halaman preview.
+            Glide.with(this).clear(petImage)
+            petImage.setImageDrawable(null)
+            petImage.alpha = 0f
+            pet3dView.visibility = View.VISIBLE
+            pet3dView.setBackgroundColor(Color.TRANSPARENT)
+            pet3dView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            pet3dView.settings.javaScriptEnabled = true
+            pet3dView.settings.domStorageEnabled = true
+            pet3dView.settings.allowFileAccess = true
+            pet3dView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+            pet3dView.webChromeClient = WebChromeClient()
+            val html = assets.open("cat3d/floating.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            pet3dView.loadDataWithBaseURL(
+                "https://vinish-models.pages.dev/",
+                html,
+                "text/html",
+                "UTF-8",
+                null
+            )
         }
     }
 
@@ -788,6 +815,8 @@ class FloatingPetService : Service() {
             height = sizePx
         }
         petImage.requestLayout()
+        pet3dView.layoutParams = pet3dView.layoutParams.apply { width = sizePx; height = sizePx }
+        pet3dView.requestLayout()
 
         // Setelah layout baru terukur, pastikan karakter tidak melewati dasar layar
         floatingView?.post {
@@ -816,6 +845,10 @@ class FloatingPetService : Service() {
         // Tap: kalau ada pesan room yang belum dibaca -> buka room, kalau tidak "Meow!"
         petImage.setOnClickListener { onPetTap() }
 
+        pet3dView.setOnTouchListener { _, event ->
+            petImage.dispatchTouchEvent(MotionEvent.obtain(event))
+            true
+        }
         petImage.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -2618,6 +2651,7 @@ class FloatingPetService : Service() {
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
         const val KEY_CHARACTER_MODE = "character_mode"
         const val MODE_BUILT_IN = "built_in"
+        const val MODE_3D = "3d"
         const val MODE_CUSTOM = "custom"
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
         const val KEY_PET_SIZE = "pet_size"
