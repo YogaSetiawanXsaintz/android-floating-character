@@ -246,7 +246,7 @@ class MainActivity : AppCompatActivity() {
         if (FloatingPetService.isRunning) {
             startService(Intent(this, FloatingPetService::class.java).setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
         }
-        Toast.makeText(this, "Karakter kucing 3D berhasil dijadikan karakter aktif.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Karakter 3D berhasil dijadikan karakter aktif.", Toast.LENGTH_SHORT).show()
     }
 
     private fun onPickCharacterClicked() {

@@ -1,0 +1,6 @@
+Model 3D karakter Your Friends
+- Anjing Pug, Babi, Llama, Sapi, Kuda: "Farm Animals" oleh Quaternius - CC0 1.0 (domain publik)
+- Rubah: "Animated Animal Pack" oleh Quaternius - CC0 1.0 (domain publik)
+- Bebek: model low-poly buatan Your Friends (dibuat dengan kode di lib/yf3d.js)
+- Kucing: "Orange Tabby" oleh vinish.dev - CC BY 4.0 (dimuat dari internet)
+- three.js r128 (GLTFLoader, OrbitControls) - lisensi MIT, (c) three.js authors

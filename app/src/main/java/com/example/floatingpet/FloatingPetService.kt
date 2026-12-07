@@ -40,6 +40,9 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
+import android.os.SystemClock
+import android.webkit.JavascriptInterface
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.text.SpannableStringBuilder
@@ -73,6 +76,8 @@ import java.io.IOException
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -137,6 +142,26 @@ class FloatingPetService : Service() {
     private lateinit var noteText: TextView
     private lateinit var noteFrom: TextView
     private lateinit var missButton: TextView
+    /** Bingkai karakter (gambar / WebView 3D + tombol kecil di pojoknya). */
+    private lateinit var petFrame: View
+    /** Bagian kosong (transparan) di kiri/atas/kanan/bawah kotak 3D, pecahan 0..1 dari yf3d.js. */
+    @Volatile private var petBounds = floatArrayOf(0f, 0f, 0f, 0f)
+    /** Hewan 3D yang aktif (cat, pug, fox, pig, llama, cow, horse, duck). */
+    private var currentAnimal = "cat"
+    private var lastPetInnerX = Int.MIN_VALUE
+    private var stackGravity = Gravity.CENTER_HORIZONTAL
+    private var dragInitialX = 0
+    private var dragInitialY = 0
+    private var lastTouchRawX = 0f
+    private var lastTouchRawY = 0f
+    private var lastFacingAt = 0L
+    private var lastFacingDir = 0
+    /** Mode "Lihat 3D": geser jari memutar model, bukan memindahkan karakter. */
+    private var view3dMode = false
+    private val exitView3dRunnable = Runnable {
+        view3dMode = false
+        js3d("YF.endView()")
+    }
     private var boardWindowView: View? = null
     private var boardView: BoardView? = null
     private var boardTargetIdx = 0
@@ -269,6 +294,7 @@ class FloatingPetService : Service() {
         noteCard.setOnClickListener { noteCard.visibility = View.GONE }
         missButton = root.findViewById(R.id.btn_miss)
         missButton.setOnClickListener { sendMiss() }
+        petFrame = root.findViewById(R.id.pet_frame)
         val closeButton = root.findViewById<ImageView>(R.id.btn_close)
 
         // 2. Siapkan parameter window overlay
@@ -284,7 +310,9 @@ class FloatingPetService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            // NO_LIMITS: bagian transparan di sekitar model 3D boleh keluar layar,
+            // jadi badan karakter bisa menempel sampai pojok / tepi layar.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -304,20 +332,27 @@ class FloatingPetService : Service() {
         // terdorong keluar layar bila posisinya di bawah. Di sini window
         // digeser ke atas sebesar perubahan tinggi, jadi karakter tetap diam.
         root.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            // Horizontal: lebar window ikut lebar gelembung. Window digeser sebesar
+            // perubahan posisi karakter di dalamnya, jadi karakter tidak ikut bergeser.
+            val inner = petInnerX()
+            val dx = if (lastPetInnerX == Int.MIN_VALUE) 0 else inner - lastPetInnerX
+            lastPetInnerX = inner
             val oldH = oldBottom - oldTop
             val newH = bottom - top
-            if (oldH <= 0 || newH == oldH) return@addOnLayoutChangeListener
-            if (bubbleShiftHandled) {
-                bubbleShiftHandled = false
-                return@addOnLayoutChangeListener
+            var dy = 0
+            if (oldH > 0 && newH != oldH) {
+                if (bubbleShiftHandled) bubbleShiftHandled = false
+                else if (!(isTouching || moveAnimator?.isRunning == true || wanderAnimator?.isRunning == true)) dy = newH - oldH
             }
-            if (isTouching || moveAnimator?.isRunning == true || wanderAnimator?.isRunning == true) {
-                return@addOnLayoutChangeListener
-            }
+            if (dx == 0 && dy == 0) return@addOnLayoutChangeListener
+            dragInitialX -= dx
             v.post {
                 if (floatingView == null) return@post
-                val maxY = (resources.displayMetrics.heightPixels - newH).coerceAtLeast(0)
-                layoutParams.y = (layoutParams.y - (newH - oldH)).coerceIn(0, maxY)
+                layoutParams.x -= dx
+                if (dy != 0) {
+                    val maxY = (resources.displayMetrics.heightPixels - newH).coerceAtLeast(0)
+                    layoutParams.y = (layoutParams.y - dy).coerceIn(0, maxY)
+                }
                 windowManager.updateViewLayout(v, layoutParams)
             }
         }
@@ -774,8 +809,10 @@ class FloatingPetService : Service() {
         val mode = p.getString(KEY_CHARACTER_MODE, null)
             ?: if (customPath != null) MODE_CUSTOM else MODE_3D
 
+        petBounds = floatArrayOf(0f, 0f, 0f, 0f)
         if (mode == MODE_CUSTOM && customPath != null && File(customPath).exists()) {
             pet3dView.visibility = View.GONE
+            applyBoundsToButtons()
             petImage.alpha = 1f
             val file = File(customPath)
             Glide.with(this).load(file)
@@ -794,10 +831,13 @@ class FloatingPetService : Service() {
             pet3dView.settings.allowFileAccess = true
             pet3dView.settings.cacheMode = WebSettings.LOAD_DEFAULT
             pet3dView.webChromeClient = WebChromeClient()
-            val html = assets.open("cat3d/floating.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            // three.js, mesin yf3d & model hewan dilayani dari assets APK (/yf-local/...)
+            pet3dView.webViewClient = Yf3d.client(this)
+            pet3dView.addJavascriptInterface(petJs, "YFAndroid")
+            currentAnimal = Yf3d.normalize(p.getString(KEY_ANIMAL, "cat"))
             pet3dView.loadDataWithBaseURL(
-                "https://vinish-models.pages.dev/",
-                html,
+                Yf3d.BASE_URL,
+                Yf3d.html(this, "floating.html", currentAnimal),
                 "text/html",
                 "UTF-8",
                 null
@@ -821,6 +861,7 @@ class FloatingPetService : Service() {
         petImage.requestLayout()
         pet3dView.layoutParams = pet3dView.layoutParams.apply { width = sizePx; height = sizePx }
         pet3dView.requestLayout()
+        applyBoundsToButtons()
 
         // Setelah layout baru terukur, pastikan karakter tidak melewati dasar layar
         floatingView?.post {
@@ -840,6 +881,130 @@ class FloatingPetService : Service() {
         resetSleepTimer()
     }
 
+    /** Jalankan perintah ke mesin 3D (window.YF) tanpa membangunkan karakter. */
+    private fun js3d(code: String) {
+        if (!::pet3dView.isInitialized || pet3dView.visibility != View.VISIBLE) return
+        pet3dView.evaluateJavascript("try{window.YF&&$code}catch(e){}", null)
+    }
+
+    private fun is3dActive(): Boolean = ::pet3dView.isInitialized && pet3dView.visibility == View.VISIBLE
+
+    /** Karakter 3D menghadap arah gerak: 1 = kanan, -1 = kiri (dikirim maksimal tiap 300 ms). */
+    private fun face3d(dir: Int) {
+        if (dir == 0 || !is3dActive()) return
+        val now = SystemClock.uptimeMillis()
+        if (dir == lastFacingDir && now - lastFacingAt < 300) return
+        lastFacingDir = dir
+        lastFacingAt = now
+        js3d("YF.setFacing($dir)")
+    }
+
+    /** Dipanggil halaman 3D (thread JS): ukuran bagian transparan di sekitar badan hewan. */
+    private val petJs = object {
+        @JavascriptInterface
+        fun onBounds(json: String) {
+            try {
+                val o = JSONObject(json)
+                fun f(k: String) = o.optDouble(k, 0.0).toFloat().coerceIn(0f, 0.45f)
+                petBounds = floatArrayOf(f("left"), f("top"), f("right"), f("bottom"))
+            } catch (e: Exception) {
+                return
+            }
+            mainHandler.post { applyBoundsToButtons() }
+        }
+
+        @JavascriptInterface
+        fun onAnimal(id: String) {}
+    }
+
+    private fun petInnerX(): Int {
+        if (!::petFrame.isInitialized) return 0
+        return petFrame.left + ((petFrame.parent as? View)?.left ?: 0)
+    }
+
+    private fun petInnerY(): Int {
+        if (!::petFrame.isInitialized) return 0
+        return petFrame.top + ((petFrame.parent as? View)?.top ?: 0)
+    }
+
+    private fun activeBounds(): FloatArray = if (is3dActive()) petBounds else floatArrayOf(0f, 0f, 0f, 0f)
+
+    /** Tombol X & tombol Rindu menempel ke badan hewan, bukan ke pojok kotak transparan. */
+    private fun applyBoundsToButtons() {
+        val view = floatingView ?: return
+        val size = pet3dView.layoutParams?.width?.takeIf { it > 0 } ?: return
+        val b = activeBounds()
+        (missButton.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.marginEnd = (b[2] * size * 0.75f).roundToInt() + dp(2)
+            it.bottomMargin = (b[3] * size * 0.75f).roundToInt() + dp(2)
+            missButton.layoutParams = it
+        }
+        view.findViewById<View>(R.id.btn_close)?.let { c ->
+            (c.layoutParams as? FrameLayout.LayoutParams)?.let {
+                it.marginEnd = (b[2] * size * 0.75f).roundToInt() + dp(2)
+                it.topMargin = (b[1] * size * 0.75f).roundToInt() + dp(2)
+                c.layoutParams = it
+            }
+        }
+    }
+
+    /**
+     * Batas posisi window [minX, maxX, minY, maxY]. Bagian transparan kotak 3D dan
+     * ruang kosong di samping karakter boleh keluar layar, jadi badan hewan bisa
+     * menempel ke tepi & pojok layar.
+     */
+    private fun windowRange(): IntArray {
+        val v = floatingView ?: return intArrayOf(0, 0, 0, 0)
+        val dm = resources.displayMetrics
+        val innerX = petInnerX()
+        val innerY = petInnerY()
+        val pw = petFrame.width
+        val ph = petFrame.height
+        val b = activeBounds()
+        val slackL = innerX + (b[0] * pw * 0.85f).toInt()
+        val slackR = (v.width - innerX - pw).coerceAtLeast(0) + (b[2] * pw * 0.85f).toInt()
+        // Ke atas hanya bila tidak ada gelembung di atas karakter
+        val slackT = if (innerY <= 0) (b[1] * ph * 0.85f).toInt() else 0
+        val slackB = (v.height - innerY - ph).coerceAtLeast(0) + (b[3] * ph * 0.85f).toInt()
+        val minX = -slackL
+        val maxX = (dm.widthPixels - v.width + slackR).coerceAtLeast(minX)
+        val minY = -slackT
+        val maxY = (dm.heightPixels - v.height + slackB).coerceAtLeast(minY)
+        return intArrayOf(minX, maxX, minY, maxY)
+    }
+
+    /**
+     * Gelembung teks rata kiri saat karakter di tepi kiri, rata kanan di tepi kanan,
+     * tengah selain itu, supaya gelembung tidak terpotong dan karakter tidak bergeser.
+     */
+    private fun updateStackGravity() {
+        val root = floatingView as? LinearLayout ?: return
+        if (!::petFrame.isInitialized || petFrame.width <= 0) return
+        val w = resources.displayMetrics.widthPixels
+        val cx = layoutParams.x + petInnerX() + petFrame.width / 2
+        val g = when {
+            cx < w * 0.3f -> Gravity.START
+            cx > w * 0.7f -> Gravity.END
+            else -> Gravity.CENTER_HORIZONTAL
+        }
+        if (g != stackGravity) {
+            stackGravity = g
+            root.gravity = g
+        }
+    }
+
+    /** Mode Lihat 3D: geser jari untuk memutar hewan ke segala arah. */
+    private fun startView3d() {
+        if (!is3dActive()) return
+        stopWander()
+        view3dMode = true
+        wakeUp()
+        resetSleepTimer()
+        showBubble(getString(R.string.view3d_hint), 3500L)
+        mainHandler.removeCallbacks(exitView3dRunnable)
+        mainHandler.postDelayed(exitView3dRunnable, 10_000L)
+    }
+
     // =====================================================================
     // Sentuhan: drag, tap "Meow", tekan lama = Chat AI
     // =====================================================================
@@ -847,8 +1012,6 @@ class FloatingPetService : Service() {
     /** Logika drag (geser), tap (klik), tekan lama (Chat AI), dan timer auto-sleep. */
     @SuppressLint("ClickableViewAccessibility")
     private fun setupDragAndTap() {
-        var initialX = 0
-        var initialY = 0
         var touchDownRawX = 0f
         var touchDownRawY = 0f
 
@@ -883,10 +1046,13 @@ class FloatingPetService : Service() {
                     // dikembalikan ke posisi lama karena pengguna sedang memegangnya.
                     closeChatInput(restorePet = false)
 
-                    initialX = layoutParams.x
-                    initialY = layoutParams.y
+                    dragInitialX = layoutParams.x
+                    dragInitialY = layoutParams.y
                     touchDownRawX = event.rawX
                     touchDownRawY = event.rawY
+                    lastTouchRawX = event.rawX
+                    lastTouchRawY = event.rawY
+                    if (view3dMode) mainHandler.removeCallbacks(exitView3dRunnable)
 
                     // Tekan lama > 500 ms dideteksi via Handler (bukan GestureDetector
                     // agar mudah dibedakan dari drag pada gestur sentuhan yang sama)
@@ -899,20 +1065,28 @@ class FloatingPetService : Service() {
                     if (isLongPressed) return@setOnTouchListener true
                     val deltaX = (event.rawX - touchDownRawX).toInt()
                     val deltaY = (event.rawY - touchDownRawY).toInt()
+                    val stepX = event.rawX - lastTouchRawX
+                    val stepY = event.rawY - lastTouchRawY
+                    lastTouchRawX = event.rawX
+                    lastTouchRawY = event.rawY
                     // Bedakan antara drag dan tap: kalau jari bergeser > TOUCH_SLOP berarti drag
                     if (!isDraggingGesture && (Math.abs(deltaX) > touchSlopPx || Math.abs(deltaY) > touchSlopPx)) {
                         isDraggingGesture = true
                         mainHandler.removeCallbacks(longPressRunnable) // drag membatalkan tekan lama
                     }
-                    if (isDraggingGesture) {
+                    if (isDraggingGesture && view3dMode) {
+                        // Mode Lihat 3D: geser = memutar model, karakter tidak berpindah
+                        resetSleepTimer()
+                        val d = resources.displayMetrics.density
+                        js3d("YF.view(${stepX / d}, ${stepY / d})")
+                    } else if (isDraggingGesture) {
                         resetSleepTimer() // drag juga dihitung sebagai aktivitas
+                        if (abs(stepX) > dp(2)) face3d(if (stepX > 0) 1 else -1)
                         floatingView?.let {
-                            // Batasi agar karakter tidak bisa digeser keluar layar
-                            val dm = resources.displayMetrics
-                            val maxX = (dm.widthPixels - it.width).coerceAtLeast(0)
-                            val maxY = (dm.heightPixels - it.height).coerceAtLeast(0)
-                            layoutParams.x = (initialX + deltaX).coerceIn(0, maxX)
-                            layoutParams.y = (initialY + deltaY).coerceIn(0, maxY)
+                            // Badan karakter tetap di layar; bagian transparan boleh keluar
+                            val r = windowRange()
+                            layoutParams.x = (dragInitialX + deltaX).coerceIn(r[0], r[1])
+                            layoutParams.y = (dragInitialY + deltaY).coerceIn(r[2], r[3])
                             windowManager.updateViewLayout(it, layoutParams)
                         }
                     }
@@ -921,6 +1095,8 @@ class FloatingPetService : Service() {
                 MotionEvent.ACTION_UP -> {
                     isTouching = false
                     mainHandler.removeCallbacks(longPressRunnable)
+                    if (view3dMode) mainHandler.postDelayed(exitView3dRunnable, 5000L)
+                    else if (isDraggingGesture) updateStackGravity()
                     when {
                         // Tap biasa: hanya jika bukan drag dan bukan tekan lama
                         !isDraggingGesture && !isLongPressed -> view.performClick()
@@ -933,6 +1109,7 @@ class FloatingPetService : Service() {
                 MotionEvent.ACTION_CANCEL -> {
                     isTouching = false
                     mainHandler.removeCallbacks(longPressRunnable)
+                    if (view3dMode) mainHandler.postDelayed(exitView3dRunnable, 5000L)
                     true
                 }
                 else -> false
@@ -1265,49 +1442,119 @@ class FloatingPetService : Service() {
     // menghalangi gerakan. Tidak memilih apa pun -> tertutup sendiri 6 detik.
     // =====================================================================
 
-    private data class EffectItem(val emoji: String, val label: Int, val key: String)
+    private data class EffectItem(val emoji: String, val label: String, val key: String)
 
-    private fun effectItems(is3d: Boolean): List<EffectItem> = if (is3d) listOf(
-        EffectItem("😺", R.string.fx_idle, "Idle"),
-        EffectItem("🚶", R.string.fx_walk, "Walk"),
-        EffectItem("🐾", R.string.fx_trot, "Trot"),
-        EffectItem("⚡", R.string.fx_run, "Run"),
-        EffectItem("🪑", R.string.fx_sit, "Sit"),
-        EffectItem("🎵", R.string.fx_meow, "Meow")
-    ) else listOf(
-        // Karakter gambar / GIF milik sendiri tidak punya animasi 3D: efek gerak sederhana
-        EffectItem("⬆️", R.string.fx_hop, "hop"),
-        EffectItem("〰️", R.string.fx_shake, "shake"),
-        EffectItem("🔄", R.string.fx_spin, "spin"),
-        EffectItem("💓", R.string.fx_pulse, "pulse"),
-        EffectItem("✨", R.string.fx_sparkle, "sparkle"),
-        EffectItem("🎵", R.string.fx_meow, "meow")
-    )
+    private fun animalEmoji(id: String): String = when (id) {
+        "pug" -> "🐶"; "fox" -> "🦊"; "pig" -> "🐷"; "llama" -> "🦙"
+        "cow" -> "🐮"; "horse" -> "🐴"; "duck" -> "🦆"; else -> "🐱"
+    }
+
+    private fun effectItems(is3d: Boolean): List<EffectItem> {
+        if (!is3d) return listOf(
+            // Karakter gambar / GIF milik sendiri tidak punya animasi 3D: efek gerak sederhana
+            EffectItem("⬆️", getString(R.string.fx_hop), "hop"),
+            EffectItem("〰️", getString(R.string.fx_shake), "shake"),
+            EffectItem("🔄", getString(R.string.fx_spin), "spin"),
+            EffectItem("💓", getString(R.string.fx_pulse), "pulse"),
+            EffectItem("✨", getString(R.string.fx_sparkle), "sparkle"),
+            EffectItem("🎵", getString(R.string.fx_meow), "meow")
+        )
+        val fx = Yf3d.effects(currentAnimal).map { k ->
+            when (k) {
+                "Idle" -> EffectItem(animalEmoji(currentAnimal), getString(R.string.fx_idle), k)
+                "Walk" -> EffectItem("🚶", getString(R.string.fx_walk), k)
+                "Trot" -> EffectItem("🐾", getString(R.string.fx_trot), k)
+                "Run" -> EffectItem("⚡", getString(R.string.fx_run), k)
+                "Sit" -> EffectItem("🪑", getString(R.string.fx_sit), k)
+                "Meow" -> EffectItem("🎵", getString(R.string.fx_meow), k)
+                "Look" -> EffectItem("👀", getString(R.string.fx_look), k)
+                "Jump" -> EffectItem("⬆️", getString(R.string.fx_jump), k)
+                "Eat" -> EffectItem("🍎", getString(R.string.fx_eat), k)
+                else -> EffectItem("🔊", getString(R.string.fx_sound), k)
+            }
+        }
+        // Maksimal 8 tombol: efek hewan + Putar 360° + Lihat 3D
+        return (fx + EffectItem("🔄", getString(R.string.fx_spin360), "Spin360") +
+            EffectItem("🧊", getString(R.string.fx_view3d), "View3D")).take(8)
+    }
+
+    /**
+     * Sudut tiap tombol di lingkaran berjari-jari [r] sekitar (cx, cy). Hanya memakai bagian
+     * lingkaran yang masih di dalam layar: di tengah layar lingkaran penuh, di tepi jadi
+     * setengah lingkaran, di pojok jadi seperempat. null = tidak muat di radius ini.
+     */
+    private fun ringAngles(cx: Float, cy: Float, r: Float, btn: Int, n: Int): List<Double>? {
+        val dm = resources.displayMetrics
+        val pad = dp(4)
+        val top = dp(26) // kira-kira tinggi status bar
+        val steps = 180
+        val step = 2 * PI / steps
+        val ok = BooleanArray(steps) { i ->
+            val a = -PI / 2 + i * step
+            val x = cx + cos(a) * r
+            val y = cy + sin(a) * r
+            x >= btn / 2 + pad && x <= dm.widthPixels - btn / 2 - pad &&
+                y >= top + btn / 2 && y <= dm.heightPixels - btn / 2 - pad
+        }
+        val minGap = btn * 1.08 / r
+        if (ok.all { it }) {
+            if (2 * PI / n < minGap) return null
+            return List(n) { i -> -PI / 2 + i * 2 * PI / n }
+        }
+        // Busur bersambung terpanjang (lingkaran berputar)
+        var bestStart = -1
+        var bestLen = 0
+        for (st in 0 until steps) {
+            if (!ok[st] || ok[(st - 1 + steps) % steps]) continue
+            var len = 0
+            while (len < steps && ok[(st + len) % steps]) len++
+            if (len > bestLen) { bestLen = len; bestStart = st }
+        }
+        if (bestStart < 0) return null
+        val span = (bestLen - 1) * step
+        if (n > 1 && span < (n - 1) * minGap) return null
+        val gap = if (n > 1) minOf(span / (n - 1), btn * 1.5 / r) else 0.0
+        val mid = -PI / 2 + bestStart * step + span / 2
+        return List(n) { i -> mid + (i - (n - 1) / 2.0) * gap }
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun openEffectMenu() {
         closeChatInput()
         closeEffectMenu()
-        val view = floatingView ?: return
-        val is3d = pet3dView.visibility == View.VISIBLE
+        floatingView ?: return
+        val is3d = is3dActive()
         val target: View = if (is3d) pet3dView else petImage
         val loc = IntArray(2)
         target.getLocationOnScreen(loc)
-        val btn = dp(54)
-        val radius = maxOf(target.width, target.height) / 2 + dp(38)
-        val size = (radius + btn) * 2
-        val center = size / 2f
-
-        val frame = FrameLayout(this)
+        val b = activeBounds()
+        // Lingkaran mengikuti badan yang terlihat, bukan kotak transparan 3D
+        val visW = target.width * (1 - b[0] - b[2])
+        val visH = target.height * (1 - b[1] - b[3])
+        val cx = loc[0] + target.width * b[0] + visW / 2f
+        val cy = loc[1] + target.height * b[1] + visH / 2f
+        val btn = dp(42)
         val items = effectItems(is3d)
+        var radius = maxOf(visW, visH) / 2f + btn * 0.6f
+        var angles: List<Double>? = null
+        for (i in 0 until 16) {
+            angles = ringAngles(cx, cy, radius, btn, items.size)
+            if (angles != null) break
+            radius += dp(8)
+        }
+        val finalAngles = angles ?: List(items.size) { i -> -PI / 2 + i * 2 * PI / items.size }
+
+        // Window selebar layar: tombol diletakkan di koordinat layar, ketuk di luar = tutup
+        val frame = FrameLayout(this)
         items.forEachIndexed { i, item ->
-            val angle = -Math.PI / 2 + i * 2 * Math.PI / items.size
-            val b = TextView(this).apply {
-                text = item.emoji + "\n" + getString(item.label)
-                textSize = 9f
+            val angle = finalAngles[i]
+            val bt = TextView(this).apply {
+                text = item.emoji + "\n" + item.label
+                textSize = 8f
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
-                setLineSpacing(0f, 0.9f)
+                setLineSpacing(0f, 0.85f)
+                maxLines = 2
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.parseColor("#F20D1117"))
@@ -1319,30 +1566,38 @@ class FloatingPetService : Service() {
                     runEffect(item.key, is3d)  // lalu karakter bergerak bebas
                 }
             }
-            frame.addView(b, FrameLayout.LayoutParams(btn, btn).apply {
-                leftMargin = (center + Math.cos(angle) * radius - btn / 2).roundToInt()
-                topMargin = (center + Math.sin(angle) * radius - btn / 2).roundToInt()
+            frame.addView(bt, FrameLayout.LayoutParams(btn, btn).apply {
+                leftMargin = (cx + cos(angle) * radius - btn / 2).roundToInt()
+                topMargin = (cy + sin(angle) * radius - btn / 2).roundToInt()
             })
-            b.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(i * 35L).setDuration(180).start()
+            bt.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(i * 30L).setDuration(170).start()
         }
-        // Ketuk di luar tombol = tutup
         frame.setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_DOWN || e.action == MotionEvent.ACTION_OUTSIDE) closeEffectMenu()
+            if (e.action == MotionEvent.ACTION_DOWN) closeEffectMenu()
             true
         }
         val params = WindowManager.LayoutParams(
-            size, size, overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = loc[0] + target.width / 2 - size / 2
-            y = loc[1] + target.height / 2 - size / 2
+            x = 0
+            y = 0
         }
         try {
             windowManager.addView(frame, params)
             effectMenuView = frame
+            // Koreksi bila window tidak tepat mulai di (0,0) layar
+            frame.post {
+                val o = IntArray(2)
+                frame.getLocationOnScreen(o)
+                if (o[0] != 0 || o[1] != 0) {
+                    frame.translationX = -o[0].toFloat()
+                    frame.translationY = -o[1].toFloat()
+                }
+            }
             wakeUp()
             resetSleepTimer()
             mainHandler.postDelayed(effectMenuTimeout, 6000)
@@ -1361,8 +1616,17 @@ class FloatingPetService : Service() {
     /** Jalankan efek: animasi 3D untuk kucing 3D, atau gerak sederhana untuk gambar/GIF. */
     private fun runEffect(key: String, is3d: Boolean) {
         if (is3d) {
-            play3dAnimation(key)
-            if (key == "Meow") playCustomSound()
+            when (key) {
+                "Spin360" -> { wakeUp(); resetSleepTimer(); js3d("YF.spin()") }
+                "View3D" -> startView3d()
+                "Walk", "Trot", "Run" -> { play3dAnimation(key); strollEffect(key) }
+                "Meow", "Sound" -> {
+                    play3dAnimation(key)
+                    playCustomSound()
+                    showBubble(Yf3d.sound(currentAnimal), 2500L)
+                }
+                else -> play3dAnimation(key)
+            }
             return
         }
         wakeUp()
@@ -1380,6 +1644,43 @@ class FloatingPetService : Service() {
             }.start()
             "sparkle" -> playTouchEffect()
             "meow" -> showMeow()
+        }
+    }
+
+    /**
+     * Efek Jalan / Lari kecil / Lari: karakter benar-benar berpindah ke kiri-kanan
+     * selama ~5,5 detik, berbalik di tepi layar dan selalu menghadap arah geraknya.
+     */
+    private fun strollEffect(key: String) {
+        floatingView ?: return
+        stopWander()
+        moveAnimator?.cancel()
+        val speed = when (key) { "Run" -> 170f; "Trot" -> 110f; else -> 60f } * resources.displayMetrics.density
+        var dir = if (Random.nextBoolean()) 1 else -1
+        var x = layoutParams.x.toFloat()
+        var last = -1L
+        wanderAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 5500L
+            interpolator = LinearInterpolator()
+            addUpdateListener { anim ->
+                val v = floatingView ?: return@addUpdateListener
+                val t = anim.currentPlayTime
+                val dt = if (last < 0) 16L else (t - last).coerceIn(0L, 100L)
+                last = t
+                val r = windowRange()
+                x += dir * speed * dt / 1000f
+                if (x <= r[0]) { x = r[0].toFloat(); dir = 1 } else if (x >= r[1]) { x = r[1].toFloat(); dir = -1 }
+                layoutParams.x = x.roundToInt()
+                face3d(dir)
+                windowManager.updateViewLayout(v, layoutParams)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    js3d("YF.play('Idle')")
+                    updateStackGravity()
+                }
+            })
+            start()
         }
     }
 
@@ -2574,6 +2875,8 @@ class FloatingPetService : Service() {
             !isBatterySaving() &&
             !isTouching &&
             !isSleeping &&
+            !view3dMode &&
+            effectMenuView == null &&
             chatWindowView == null &&
             meowBubble.visibility != View.VISIBLE &&
             moveAnimator?.isRunning != true &&
@@ -2593,16 +2896,19 @@ class FloatingPetService : Service() {
 
     /** Jalan pelan 40-120dp ke kiri/kanan sambil sedikit bergoyang. */
     private fun wanderWalk() {
-        val view = floatingView ?: return
+        floatingView ?: return
         val dm = resources.displayMetrics
-        val maxX = (dm.widthPixels - view.width).coerceAtLeast(0)
-        val startX = layoutParams.x.coerceIn(0, maxX)
+        val r = windowRange()
+        val startX = layoutParams.x.coerceIn(r[0], r[1])
         val distance = (Random.nextInt(40, 121) * dm.density).roundToInt()
         var dir = if (Random.nextBoolean()) 1 else -1
         // Kalau terlalu dekat tepi layar, balik arah
-        if (startX + dir * distance !in 0..maxX) dir = -dir
-        val targetX = (startX + dir * distance).coerceIn(0, maxX)
+        if (startX + dir * distance !in r[0]..r[1]) dir = -dir
+        val targetX = (startX + dir * distance).coerceIn(r[0], r[1])
         if (targetX == startX) return
+        val walkDir = if (targetX > startX) 1 else -1
+        // Hewan 3D berjalan sungguhan sambil menghadap arah jalannya
+        js3d("YF.play('Walk')")
 
         val durationMs = (kotlin.math.abs(targetX - startX) / (WANDER_SPEED_DP_PER_S * dm.density) * 1000).toLong()
         wanderAnimator = ValueAnimator.ofInt(startX, targetX).apply {
@@ -2610,6 +2916,7 @@ class FloatingPetService : Service() {
             addUpdateListener { anim ->
                 val v = floatingView ?: return@addUpdateListener
                 layoutParams.x = anim.animatedValue as Int
+                face3d(walkDir)
                 // Goyang kiri-kanan kecil seperti sedang melangkah
                 petImage.rotation = (sin(anim.animatedFraction * PI * 8) * 4).toFloat()
                 windowManager.updateViewLayout(v, layoutParams)
@@ -2617,6 +2924,8 @@ class FloatingPetService : Service() {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     petImage.rotation = 0f
+                    js3d("YF.play('Idle')")
+                    updateStackGravity()
                 }
             })
             start()
@@ -2795,6 +3104,8 @@ class FloatingPetService : Service() {
         const val PREFS_NAME = "floating_pet_prefs"
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
         const val KEY_CHARACTER_MODE = "character_mode"
+        /** Hewan 3D pilihan: cat, pug, fox, pig, llama, cow, horse, duck. */
+        const val KEY_ANIMAL = "animal_3d"
         const val MODE_BUILT_IN = "built_in"
         const val MODE_3D = "3d"
         const val MODE_CUSTOM = "custom"

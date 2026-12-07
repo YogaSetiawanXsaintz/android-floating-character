@@ -10,7 +10,7 @@
         android:layout_height="wrap_content"
         android:background="#191F2B"
         android:padding="16dp"
-        android:text="🐈 Preview Kucing 3D"
+        android:text="🐾 Preview &amp; Atur Animasi Karakter 3D"
         android:textColor="#FFFFFF"
         android:textSize="20sp"
         android:textStyle="bold" />
@@ -38,7 +38,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="12dp"
-        android:text="Putar kucing dengan satu jari, zoom dengan dua jari, lalu coba animasinya. Setelah dipilih, kucing 3D ini juga menjadi karakter melayang."
+        android:text="Pilih hewan, putar dengan satu jari, zoom dengan dua jari, lalu coba animasinya. Hewan yang dipakai menjadi karakter melayang."
         android:textColor="#B8C1D1"
         android:textSize="12sp" />
 </LinearLayout>
