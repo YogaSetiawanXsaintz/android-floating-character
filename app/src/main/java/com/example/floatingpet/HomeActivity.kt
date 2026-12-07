@@ -44,7 +44,7 @@ import java.io.IOException
  *
  * Tema: Dark Mode (#0D1117) dengan aksen neon (dibuat inline di activity_main.xml).
  */
-class MainActivity : AppCompatActivity() {
+class HomeActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var chatStatus: TextView
@@ -148,6 +148,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.btn_streak).setOnClickListener {
             startActivity(Intent(this, StreakActivity::class.java))
         }
+        findViewById<android.view.View>(R.id.btn_theme).setOnClickListener {
+            startActivity(Intent(this, ThemeActivity::class.java))
+        }
+        // Simpan warna tema ke room (tema kembar) setiap aplikasi dibuka
+        RoomClient.setTheme(this, YfTheme.current(this).id) {}
         findViewById<android.view.View>(R.id.btn_effects).setOnClickListener {
             startActivity(Intent(this, EffectsActivity::class.java))
         }
@@ -207,6 +212,7 @@ class MainActivity : AppCompatActivity() {
         setSwitch(running)
         refreshStateText(running)
         refreshChatStatus()
+        findViewById<TextView>(R.id.tv_theme_name).text = YfTheme.current(this).name
     }
 
     private fun setSwitch(on: Boolean) {
@@ -223,7 +229,8 @@ class MainActivity : AppCompatActivity() {
                 else -> R.string.menu_state_off
             }
         )
-        statusText.setTextColor(Color.parseColor(if (running) "#00E5FF" else "#8B949E"))
+        val th = YfTheme.current(this)
+        statusText.setTextColor(if (running) th.accent else th.muted)
     }
 
     /** Status Chat AI: aktif bila ada API key (isian di aplikasi atau bawaan build). */
@@ -231,7 +238,7 @@ class MainActivity : AppCompatActivity() {
         val ready = FloatingPetService.resolveApiKey(this).isNotBlank()
         chatStatus.text = getString(if (ready) R.string.menu_chat_on else R.string.menu_chat_off)
         chatStatus.setTextColor(
-            if (ready) Color.parseColor("#00E676") else Color.parseColor("#FF7B72")
+            if (ready) YfTheme.current(this).ok else Color.parseColor("#FF7B72")
         )
     }
 
@@ -481,7 +488,7 @@ class MainActivity : AppCompatActivity() {
         /** Extra intent: buka kotak update (dari notifikasi update). */
         const val EXTRA_SHOW_UPDATE = "show_update"
         private const val KEY_NOTIF_ASKED = "notif_permission_asked"
-        private const val TAG = "MainActivity"
+        private const val TAG = "HomeActivity"
         private const val PET_CUSTOM_PREFIX = "pet_custom"
         private const val SOUND_CUSTOM_PREFIX = "sound_custom"
     }

@@ -256,9 +256,11 @@ class FloatingPetService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            // Dipanggil saat pengguna memilih gambar baru di MainActivity sambil service berjalan
+            // Dipanggil saat pengguna memilih gambar baru di HomeActivity sambil service berjalan
             ACTION_RELOAD_IMAGE -> if (::petImage.isInitialized) loadPetImage()
-            // Dipanggil saat slider ukuran digeser di MainActivity sambil service berjalan
+            // Tema warna / bingkai menyala diganti di halaman Tema warna
+            ACTION_THEME_CHANGED -> if (::petImage.isInitialized) applyServiceTheme()
+            // Dipanggil saat slider ukuran digeser di HomeActivity sambil service berjalan
             ACTION_UPDATE_SIZE -> if (::petImage.isInitialized) applyPetSize()
             // Dibuka dari notifikasi pesan room
             ACTION_OPEN_ROOM -> intent.getStringExtra(EXTRA_ROOM_ID)?.let { id ->
@@ -362,6 +364,9 @@ class FloatingPetService : Service() {
         // 4. Muat gambar (kustom dari galeri, atau default) lalu terapkan ukuran slider
         loadPetImage()
         applyPetSize()
+        meowBubble.setTag(R.id.yf_theme_skip, true)
+        applyServiceTheme()
+        RoomClient.setTheme(this, YfTheme.current(this).id) {}
 
         // 5. Interaksi
         closeButton.setOnClickListener { stopSelf() }
@@ -462,6 +467,7 @@ class FloatingPetService : Service() {
 
         windowManager.addView(chatView, chatParams)
         chatWindowView = chatView
+        YfTheme.attachLive(chatView)
         chatEditText = editText
 
         // Fokuskan kolom pesan lalu tampilkan keyboard
@@ -549,7 +555,7 @@ class FloatingPetService : Service() {
 
     /**
      * Simpan error terakhir (stack trace) ke SharedPreferences sebelum aplikasi
-     * crash, supaya bisa dilihat di layar utama (MainActivity) dan disalin.
+     * crash, supaya bisa dilihat di layar utama (HomeActivity) dan disalin.
      */
     private fun installCrashRecorder() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -815,6 +821,7 @@ class FloatingPetService : Service() {
         if (mode == MODE_CUSTOM && customPath != null && File(customPath).exists()) {
             pet3dView.visibility = View.GONE
             applyBoundsToButtons()
+            petFrame.post { updateGlow() }
             petImage.alpha = 1f
             val file = File(customPath)
             Glide.with(this).load(file)
@@ -865,6 +872,7 @@ class FloatingPetService : Service() {
         pet3dView.layoutParams = pet3dView.layoutParams.apply { width = sizePx; height = sizePx }
         pet3dView.requestLayout()
         applyBoundsToButtons()
+        petFrame.post { updateGlow() }
 
         // Setelah layout baru terukur, pastikan karakter tidak melewati dasar layar
         floatingView?.post {
@@ -913,7 +921,7 @@ class FloatingPetService : Service() {
             } catch (e: Exception) {
                 return
             }
-            mainHandler.post { applyBoundsToButtons() }
+            mainHandler.post { applyBoundsToButtons(); updateGlow() }
         }
 
         @JavascriptInterface
@@ -1559,10 +1567,12 @@ class FloatingPetService : Service() {
                 setTextColor(Color.WHITE)
                 setLineSpacing(0f, 0.85f)
                 maxLines = 2
+                val th = YfTheme.current(this@FloatingPetService)
+                setTextColor(th.text)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#F20D1117"))
-                    setStroke(dp(2), Color.parseColor("#00E5FF"))
+                    setColor((th.surface and 0xFFFFFF) or 0xF2000000.toInt())
+                    setStroke(dp(2), th.accent)
                 }
                 scaleX = 0.3f; scaleY = 0.3f; alpha = 0f
                 setOnClickListener {
@@ -1901,6 +1911,7 @@ class FloatingPetService : Service() {
             }
             windowManager.addView(view, params)
             roomWindowView = view
+            YfTheme.attachLive(view)
             view.requestFocus()
         }
         if (roomId != null) enterRoom(roomId) else showRoomMode(RoomMode.LIST)
@@ -2288,12 +2299,28 @@ class FloatingPetService : Service() {
                 getString(if (openHistoryLoaded) R.string.room_empty else R.string.room_loading), 12f, "#8B949E"
             ).apply { gravity = Gravity.CENTER }, 24)
         }
+        // Tema kembar: warna gelembung = tema pengirim (dari daftar anggota, terbaru)
+        val themeByNick = HashMap<String, String>()
+        val myTheme = YfTheme.current(this).id
+        for (i in 0 until openPeople.length()) {
+            val p = openPeople.optJSONObject(i) ?: continue
+            val th = p.optString("theme").takeUnless { p.isNull("theme") || it.isBlank() } ?: continue
+            themeByNick[p.optString("nick")] = th
+        }
         openMessages.forEach { m ->
             val mine = m.optBoolean("mine")
+            val senderTheme = if (mine) myTheme else
+                themeByNick[m.optString("nick")] ?: m.optString("theme").takeUnless { m.isNull("theme") || it.isBlank() }
+            val st = senderTheme?.let { YfTheme.byId(it) }
             val tv = TextView(this).apply {
                 textSize = 13f
-                setTextColor(Color.WHITE)
-                setBackgroundResource(if (mine) R.drawable.bg_msg_me else R.drawable.bg_msg_other)
+                setTag(R.id.yf_theme_skip, true)
+                setTextColor(st?.onAccent ?: Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(st?.accent ?: Color.parseColor(if (mine) "#0F5C4A" else "#21262D"))
+                    val r = dp(14).toFloat(); val s4 = dp(4).toFloat()
+                    cornerRadii = if (mine) floatArrayOf(r, r, r, r, s4, s4, r, r) else floatArrayOf(r, r, r, r, r, r, s4, s4)
+                }
                 setPadding(dp(10), dp(7), dp(10), dp(7))
                 maxWidth = (resources.displayMetrics.widthPixels * 0.62f).toInt()
                 text = if (mine) {
@@ -2303,7 +2330,7 @@ class FloatingPetService : Service() {
                     SpannableStringBuilder().apply {
                         append(nick)
                         setSpan(StyleSpan(Typeface.BOLD), 0, nick.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        setSpan(ForegroundColorSpan(Color.parseColor("#39FF88")), 0, nick.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        setSpan(ForegroundColorSpan(st?.onAccent ?: Color.parseColor("#39FF88")), 0, nick.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                         append("\n").append(m.optString("body"))
                     }
                 }
@@ -2589,8 +2616,95 @@ class FloatingPetService : Service() {
     private fun resetSignStyle() {
         if (!bubbleIsSign) return
         bubbleIsSign = false
-        meowBubble.setBackgroundResource(R.drawable.bg_meow_bubble)
-        meowBubble.setTextColor(getColor(R.color.brown_dark))
+        styleBubble()
+    }
+
+    /** Gelembung teks mengikuti tema: latar tema, garis tepi warna aksen. */
+    private fun styleBubble() {
+        if (bubbleIsSign) return
+        val t = YfTheme.current(this)
+        meowBubble.background = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(if (t.light) Color.WHITE else t.surface)
+            setStroke(dp(if (t.neon) 2 else 1), t.accent)
+        }
+        meowBubble.setTextColor(t.text)
+    }
+
+    /** Terapkan tema ke semua jendela melayang + bingkai menyala karakter. */
+    private fun applyServiceTheme() {
+        styleBubble()
+        YfTheme.applyTree(floatingView)
+        YfTheme.applyTree(chatWindowView)
+        YfTheme.applyTree(roomWindowView)
+        YfTheme.applyTree(boardWindowView)
+        if (roomWindowView != null && openRoomId != null) fetchOpenRoom()
+        updateGlow()
+    }
+
+    private var glowAnimator: ObjectAnimator? = null
+
+    /**
+     * Bingkai menyala: "Di badan" = cahaya mengikuti bentuk hewan 3D (filter di halaman 3D),
+     * "Lingkaran" = cincin menyala di belakang karakter, "Mati" = tanpa cahaya.
+     * Gambar/GIF milik sendiri memakai lingkaran untuk pilihan "Di badan".
+     */
+    private fun updateGlow() {
+        if (!::petFrame.isInitialized) return
+        val t = YfTheme.current(this)
+        var mode = YfTheme.glowMode(this)
+        val is3d = is3dActive()
+        if (mode == YfTheme.GLOW_BODY && !is3d) mode = YfTheme.GLOW_RING
+        val hex = t.hex(t.accent)
+        if (::pet3dView.isInitialized) {
+            val f = if (mode == YfTheme.GLOW_BODY) "drop-shadow(0 0 2px $hex) drop-shadow(0 0 7px $hex)" else "none"
+            pet3dView.evaluateJavascript("try{document.body.style.filter='$f'}catch(e){}", null)
+        }
+        val frame = petFrame as? FrameLayout ?: return
+        var ring = frame.findViewById<View>(R.id.glow_ring)
+        if (mode != YfTheme.GLOW_RING) {
+            glowAnimator?.cancel(); glowAnimator = null
+            ring?.visibility = View.GONE
+            return
+        }
+        if (ring == null) {
+            ring = View(this).apply { id = R.id.glow_ring }
+            frame.addView(ring, 0, FrameLayout.LayoutParams(1, 1))
+        }
+        val target: View = if (is3d) pet3dView else petImage
+        val size = target.layoutParams?.width?.takeIf { it > 0 } ?: dp(120)
+        val b = activeBounds()
+        val visW = size * (1 - b[0] - b[2])
+        val visH = size * (1 - b[1] - b[3])
+        val d = (maxOf(visW, visH) * 1.08f).roundToInt().coerceAtMost(size)
+        val cx = size * b[0] + visW / 2f
+        val cy = size * b[1] + visH / 2f
+        ring.layoutParams = FrameLayout.LayoutParams(d, d).apply {
+            gravity = Gravity.TOP or Gravity.START
+            leftMargin = (cx - d / 2f).roundToInt().coerceAtLeast(0)
+            topMargin = (cy - d / 2f).roundToInt().coerceAtLeast(0)
+        }
+        // Tiga lingkaran bertumpuk: garis terang + dua lapis cahaya pudar
+        fun oval(inset: Int, width: Int, alpha: Int) = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.TRANSPARENT)
+            setStroke(width, (t.accent and 0xFFFFFF) or (alpha shl 24))
+        }
+        ring.background = android.graphics.drawable.LayerDrawable(arrayOf(
+            oval(0, dp(7), 0x22), oval(0, dp(4), 0x44), oval(0, dp(2), 0xFF)
+        )).apply {
+            setLayerInset(1, dp(2), dp(2), dp(2), dp(2))
+            setLayerInset(2, dp(3), dp(3), dp(3), dp(3))
+        }
+        ring.visibility = View.VISIBLE
+        if (glowAnimator == null) {
+            glowAnimator = ObjectAnimator.ofFloat(ring, "alpha", 0.55f, 1f).apply {
+                duration = 1000
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
+        } else glowAnimator?.target = ring
     }
 
     /** Getar khusus rindu (selalu aktif, terpisah dari setelan getar saat disentuh). */
@@ -2729,6 +2843,7 @@ class FloatingPetService : Service() {
         try {
             windowManager.addView(view, params)
             boardWindowView = view
+            YfTheme.attachLive(view)
             boardView = board
         } catch (e: Exception) {
             Log.w(TAG, "Papan tulis gagal dibuka", e)
@@ -3104,7 +3219,7 @@ class FloatingPetService : Service() {
         // Kotak chat diangkat ke atas 58% tinggi layar agar tidak tertutup keyboard
         private const val IME_SAFE_BOTTOM_RATIO = 0.58f
 
-        // Nama file SharedPreferences & key yang dipakai bersama MainActivity
+        // Nama file SharedPreferences & key yang dipakai bersama HomeActivity
         const val PREFS_NAME = "floating_pet_prefs"
         const val KEY_CUSTOM_PET_PATH = "custom_pet_path"
         const val KEY_CHARACTER_MODE = "character_mode"
@@ -3220,6 +3335,7 @@ class FloatingPetService : Service() {
         }
         const val ACTION_RELOAD_IMAGE = "com.example.floatingpet.ACTION_RELOAD_IMAGE"
         const val ACTION_UPDATE_SIZE = "com.example.floatingpet.ACTION_UPDATE_SIZE"
+        const val ACTION_THEME_CHANGED = "com.example.floatingpet.ACTION_THEME_CHANGED"
         const val ACTION_OPEN_ROOM = "com.example.floatingpet.ACTION_OPEN_ROOM"
         const val EXTRA_ROOM_ID = "room_id"
 
@@ -3241,7 +3357,7 @@ class FloatingPetService : Service() {
         private val MISS_PATTERN = longArrayOf(0, 120, 90, 120, 260, 120, 90, 380) // detak jantung
         private val PEN_COLORS = listOf("#2D2230", "#E0245E", "#2F6BE0", "#1FAE4B")
 
-        // Status service (dipakai MainActivity agar tidak mengirim intent ke service mati)
+        // Status service (dipakai HomeActivity agar tidak mengirim intent ke service mati)
         var isRunning = false
 
         /** Service yang sedang berjalan (dipakai ReminderReceiver untuk gelembung pengingat). */

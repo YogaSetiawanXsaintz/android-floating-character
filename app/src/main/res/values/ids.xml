@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kunci tag untuk mesin tema (YfTheme) -->
+    <item name="yf_theme_state" type="id" />
+    <item name="yf_theme_skip" type="id" />
+    <item name="yf_theme_listener" type="id" />
+    <item name="glow_ring" type="id" />
+</resources>
