@@ -9,8 +9,10 @@ import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Preview 3D interaktif untuk model kucing GLB.
- * Render menggunakan WebGL/Three.js di WebView agar tidak mengubah toolchain
- * Gradle/Kotlin aplikasi yang sudah ada.
+ *
+ * HTML tetap dibaca dari assets lokal, tetapi diberi base origin HTTPS yang
+ * sama dengan host model GLB. Ini menghindari request GLB dari origin file://
+ * (Origin: null), yang sering ditolak oleh kebijakan CORS server.
  */
 class Cat3DPreviewActivity : AppCompatActivity() {
     private var preview: WebView? = null
@@ -30,7 +32,16 @@ class Cat3DPreviewActivity : AppCompatActivity() {
             settings.allowContentAccess = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             webChromeClient = WebChromeClient()
-            loadUrl("file:///android_asset/cat3d/index.html")
+
+            val html = assets.open("cat3d/index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            // Beri halaman origin HTTPS host model agar permintaan GLB bersifat same-origin.
+            loadDataWithBaseURL(
+                "https://vinish-models.pages.dev/",
+                html,
+                "text/html",
+                "UTF-8",
+                null
+            )
         }
     }
 
