@@ -89,6 +89,9 @@ class MainActivity : AppCompatActivity() {
         imgPreview = findViewById(R.id.img_preview)
         btnPick = findViewById(R.id.btn_pick)
         findViewById<Button>(R.id.btn_builtin).setOnClickListener { selectBuiltInCharacter() }
+        findViewById<Button>(R.id.btn_cat_3d_preview).setOnClickListener {
+            startActivity(Intent(this, Cat3DPreviewActivity::class.java))
+        }
         btnSound = findViewById(R.id.btn_sound)
         btnStart = findViewById(R.id.btn_start)
         btnStop = findViewById(R.id.btn_stop)
