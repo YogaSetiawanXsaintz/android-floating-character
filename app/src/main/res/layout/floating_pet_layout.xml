@@ -114,6 +114,13 @@
             android:contentDescription="@string/pet_desc"
             android:src="@drawable/pet" />
 
+        <WebView
+            android:id="@+id/pet_3d_view"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:background="@android:color/transparent"
+            android:visibility="gone" />
+
         <!-- Tombol tutup "X" kecil di pojok kanan atas karakter -->
         <ImageView
             android:id="@+id/btn_close"
