@@ -119,10 +119,10 @@ object YfTheme {
     }
 
     /** Warnai satu pohon view (halaman, jendela melayang, room, papan) dengan tema aktif. */
-    fun applyTree(root: View?, ctx: Context = root?.context ?: return) {
+    fun applyTree(root: View?, ctx: Context? = null) {
         root ?: return
-        val t = current(ctx)
-        walk(root, t, ctx.resources.displayMetrics.density)
+        val t = current(ctx ?: root.context)
+        walk(root, t, root.resources.displayMetrics.density)
     }
 
     private fun walk(v: View, t: T, density: Float) {
