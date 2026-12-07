@@ -22,11 +22,23 @@
         android:layout_weight="1"
         android:background="#10131B" />
 
+    <Button
+        android:id="@+id/btn_use_3d_cat"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="8dp"
+        android:backgroundTint="#7C4DFF"
+        android:text="Jadikan Karakter Aktif"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="12dp"
-        android:text="Putar kucing dengan satu jari, zoom dengan dua jari, lalu coba animasinya. Preview ini belum menggantikan karakter overlay."
+        android:text="Putar kucing dengan satu jari, zoom dengan dua jari, lalu coba animasinya. Setelah dipilih, kucing 3D ini juga menjadi karakter melayang."
         android:textColor="#B8C1D1"
         android:textSize="12sp" />
 </LinearLayout>

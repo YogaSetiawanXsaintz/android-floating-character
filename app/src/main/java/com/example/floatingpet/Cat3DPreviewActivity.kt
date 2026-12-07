@@ -2,6 +2,9 @@ package com.example.floatingpet
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.content.Intent
+import android.widget.Button
+import android.widget.Toast
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -21,6 +24,19 @@ class Cat3DPreviewActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_cat_3d_preview)
+
+        findViewById<Button>(R.id.btn_use_3d_cat).setOnClickListener {
+            getSharedPreferences(FloatingPetService.PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putString(FloatingPetService.KEY_CHARACTER_MODE, FloatingPetService.MODE_3D)
+                .apply()
+            if (FloatingPetService.isRunning) {
+                startService(Intent(this, FloatingPetService::class.java)
+                    .setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
+            }
+            Toast.makeText(this, "Kucing 3D sekarang menjadi karakter aktif.", Toast.LENGTH_LONG).show()
+            finish()
+        }
 
         preview = findViewById(R.id.cat_3d_webview)
         preview?.apply {
