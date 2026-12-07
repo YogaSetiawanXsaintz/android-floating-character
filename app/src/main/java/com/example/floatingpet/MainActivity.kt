@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         chatStatus = findViewById(R.id.chat_status)
         imgPreview = findViewById(R.id.img_preview)
         btnPick = findViewById(R.id.btn_pick)
+        findViewById<Button>(R.id.btn_builtin).setOnClickListener { selectBuiltInCharacter() }
         btnSound = findViewById(R.id.btn_sound)
         btnStart = findViewById(R.id.btn_start)
         btnStop = findViewById(R.id.btn_stop)
@@ -216,7 +217,9 @@ class MainActivity : AppCompatActivity() {
     /** Preview karakter aktif di layar utama (GIF ikut dianimasikan oleh Glide). */
     private fun loadPreview() {
         val customPath = prefs.getString(FloatingPetService.KEY_CUSTOM_PET_PATH, null)
-        if (customPath != null && File(customPath).exists()) {
+        val customMode = prefs.getString(FloatingPetService.KEY_CHARACTER_MODE, null)
+            ?: if (customPath != null) FloatingPetService.MODE_CUSTOM else FloatingPetService.MODE_BUILT_IN
+        if (customMode == FloatingPetService.MODE_CUSTOM && customPath != null && File(customPath).exists()) {
             val file = File(customPath)
             Glide.with(this).load(file)
                 .signature(ObjectKey(file.lastModified()))
@@ -229,6 +232,15 @@ class MainActivity : AppCompatActivity() {
     // =====================================================================
     // Fitur: Pilih Karakter Baru dari Galeri
     // =====================================================================
+
+    private fun selectBuiltInCharacter() {
+        prefs.edit().putString(FloatingPetService.KEY_CHARACTER_MODE, FloatingPetService.MODE_BUILT_IN).apply()
+        loadPreview()
+        if (FloatingPetService.isRunning) {
+            startService(Intent(this, FloatingPetService::class.java).setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
+        }
+        Toast.makeText(this, R.string.builtin_character_selected, Toast.LENGTH_SHORT).show()
+    }
 
     private fun onPickCharacterClicked() {
         val needed = mutableListOf<String>()
@@ -283,6 +295,7 @@ class MainActivity : AppCompatActivity() {
 
             prefs.edit()
                 .putString(FloatingPetService.KEY_CUSTOM_PET_PATH, outFile.absolutePath)
+                .putString(FloatingPetService.KEY_CHARACTER_MODE, FloatingPetService.MODE_CUSTOM)
                 .apply()
 
             Glide.with(this).load(outFile)
