@@ -970,8 +970,9 @@ class FloatingPetService : Service() {
         showBubble(randomTapText(this), MEOW_BUBBLE_MS) // teks tap acak dari menu
 
         // Karakter sedikit memantul (zoom in-out)
-        petImage.animate().scaleX(1.2f).scaleY(1.2f).setDuration(120).withEndAction {
-            petImage.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        val target = if (pet3dView.visibility == View.VISIBLE) pet3dView else petImage
+        target.animate().scaleX(1.14f).scaleY(1.14f).setDuration(120).withEndAction {
+            target.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
         }.start()
     }
 
@@ -1114,6 +1115,7 @@ class FloatingPetService : Service() {
 
     /** Ketuk karakter: efek sentuh, lalu sapa Api Cinta (sekali sehari), atau buka room / Meow. */
     private fun onPetTap() {
+        if (::catActionPanel.isInitialized && pet3dView.visibility == View.VISIBLE) catActionPanel.visibility = View.VISIBLE
         playTouchEffect()
         if (greetCouples()) return
         openUnreadRoomOrMeow()
