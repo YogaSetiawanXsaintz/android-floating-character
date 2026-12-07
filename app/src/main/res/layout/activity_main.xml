@@ -134,13 +134,41 @@
         android:textSize="14sp"
         android:textStyle="bold" />
 
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="PILIH TEMPAT KARAKTER"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Pilih kucing bawaan atau gunakan karakter buatanmu sendiri."
+        android:textColor="#8B949E"
+        android:textSize="12sp" />
+
+    <Button
+        android:id="@+id/btn_builtin"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:backgroundTint="#7C4DFF"
+        android:text="🐱 Gunakan Kucing Bawaan"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF" />
+
     <Button
         android:id="@+id/btn_pick"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="8dp"
         android:backgroundTint="#00E5FF"
-        android:text="@string/btn_pick_character"
+        android:text="🖼️ Pilih Karakter Milik Saya (GIF / PNG / JPG)"
+        android:textAllCaps="false"
         android:textColor="#0D1117"
         android:textStyle="bold" />
 
