@@ -162,6 +162,16 @@
         android:textColor="#FFFFFF" />
 
     <Button
+        android:id="@+id/btn_cat_3d_preview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:backgroundTint="#159A8C"
+        android:text="✨ Coba Preview Kucing 3D"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF" />
+
+    <Button
         android:id="@+id/btn_pick"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

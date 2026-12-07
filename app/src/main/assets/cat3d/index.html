@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Your Friends - Cat 3D</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10131b;color:#fff;font-family:Arial,sans-serif}
+#stage{position:absolute;inset:0 0 100px 0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#status{position:absolute;top:12px;left:12px;right:12px;text-align:center;color:#c9d2e3;font-size:13px;text-shadow:0 1px 4px #000}
+#controls{position:absolute;bottom:12px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 8px}
+button{border:1px solid #48536b;border-radius:20px;background:#202a3b;color:#fff;padding:10px 14px;font-size:13px}
+button.active{background:#7357db;border-color:#a995ff}
+#credit{position:absolute;bottom:68px;left:0;right:0;text-align:center;font-size:10px;color:#8994a8}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="status">Memuat model kucing 3D…</div>
+<div id="credit">Model “Orange Tabby” oleh vinish.dev · CC BY 4.0</div>
+<div id="controls">
+<button data-clip="Idle" class="active">Diam</button>
+<button data-clip="Walk">Jalan</button>
+<button data-clip="Trot">Lari kecil</button>
+<button data-clip="Run">Lari</button>
+<button data-clip="Sit">Duduk</button>
+<button data-clip="Meow">Meong</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const status=document.getElementById('status');
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x10131b);
+const camera=new THREE.PerspectiveCamera(35,stage.clientWidth/Math.max(1,stage.clientHeight),0.01,100);
+camera.position.set(0,0.65,1.65);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setSize(stage.clientWidth,stage.clientHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+stage.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x55566a,2.1));
+const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(2,4,3);scene.add(key);
+const fill=new THREE.DirectionalLight(0xffb36b,1.2);fill.position.set(-3,1,-2);scene.add(fill);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(0.48,48),new THREE.MeshStandardMaterial({color:0x242b3b,roughness:0.95}));
+ground.rotation.x=-Math.PI/2;ground.position.y=-0.015;scene.add(ground);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.target.set(0,0.27,0);controls.minDistance=0.8;controls.maxDistance=3.2;controls.maxPolarAngle=Math.PI*0.82;
+let mixer=null,actions={},active=null;
+function play(name){
+ const action=actions[name];if(!action)return;
+ action.reset().fadeIn(0.2).play();
+ if(active&&active!==action)active.fadeOut(0.2);
+ active=action;
+ document.querySelectorAll('button[data-clip]').forEach(b=>b.classList.toggle('active',b.dataset.clip===name));
+}
+document.querySelectorAll('button[data-clip]').forEach(b=>b.addEventListener('click',()=>play(b.dataset.clip)));
+new GLTFLoader().load('https://vinish-models.pages.dev/cats/orange-tabby.glb',gltf=>{
+ const model=gltf.scene;
+ model.position.set(0,0,0);
+ model.scale.setScalar(1.25);
+ scene.add(model);
+ mixer=new THREE.AnimationMixer(model);
+ gltf.animations.forEach(clip=>{actions[clip.name]=mixer.clipAction(clip)});
+ status.textContent='Kucing siap! Putar, zoom, dan coba animasinya.';
+ play(actions.Idle?'Idle':Object.keys(actions)[0]);
+},xhr=>{if(xhr.total)status.textContent='Memuat model… '+Math.round(xhr.loaded/xhr.total*100)+'%'},err=>{
+ console.error(err);status.textContent='Model gagal dimuat. Periksa koneksi internet lalu buka ulang preview.';
+});
+const clock=new THREE.Clock();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),0.05);if(mixer)mixer.update(dt);controls.update();renderer.render(scene,camera)}
+frame();
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();renderer.setSize(w,h)}).observe(stage);
+</script>
+</body>
+</html>
