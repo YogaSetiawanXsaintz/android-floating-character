@@ -419,4 +419,24 @@
     <string name="menu_state_no_permission">Ketuk sakelar untuk memberi izin tampil</string>
     <string name="menu_chat_on">Aktif</string>
     <string name="menu_chat_off">Nonaktif</string>
+    <string name="menu_theme">Tema warna</string>
+    <!-- Halaman Tema warna -->
+    <string name="theme_title">Tema warna</string>
+    <string name="theme_pick">Pilih tema</string>
+    <string name="glow_title">Bingkai menyala di sekitar karakter</string>
+    <string name="glow_body">Di badan</string>
+    <string name="glow_ring">Lingkaran</string>
+    <string name="glow_off">Mati</string>
+    <string name="glow_hint">Warnanya mengikuti tema. "Di badan" khusus karakter 3D; gambar milikmu memakai lingkaran.</string>
+    <string name="icon_title">Ikon aplikasi</string>
+    <string name="icon_now_fmt">Ikon sekarang: %1$s</string>
+    <string name="icon_same">Sudah sama dengan tema.</string>
+    <string name="icon_differs">Berbeda dengan tema yang dipilih.</string>
+    <string name="icon_match_btn">Samakan ikon: %1$s</string>
+    <string name="icon_warn">Ikon di layar HP akan berganti warna. Di sebagian HP butuh beberapa detik, dan ikon di layar beranda mungkin perlu ditambahkan ulang dari daftar aplikasi.</string>
+    <string name="icon_change">Ganti ikon</string>
+    <string name="icon_cancel">Batal</string>
+    <string name="icon_changed_fmt">Ikon diganti ke %1$s.</string>
+    <string name="twin_title">Tema kembar di room berdua</string>
+    <string name="twin_desc">Gelembung pesanmu di room memakai warna temamu, juga di HP pasangan. Pesan pasangan memakai warna tema pilihannya.</string>
 </resources>

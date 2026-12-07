@@ -237,7 +237,7 @@ object NotifyCenter {
     private fun openIntent(c: Context, req: Int, extras: Intent.() -> Unit): PendingIntent =
         PendingIntent.getActivity(
             c, req,
-            Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).apply(extras),
+            Intent(c, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).apply(extras),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
@@ -318,7 +318,7 @@ object NotifyCenter {
 
     @Suppress("MissingPermission")
     fun postUpdate(c: Context, r: UpdateChecker.Release) {
-        val open = openIntent(c, ID_UPDATE) { putExtra(MainActivity.EXTRA_SHOW_UPDATE, true) }
+        val open = openIntent(c, ID_UPDATE) { putExtra(HomeActivity.EXTRA_SHOW_UPDATE, true) }
         val notes = UpdateChecker.cleanNotes(r.notes).take(3).joinToString("\n") { "• $it" }
         val text = c.getString(R.string.notif_update_text_fmt, BuildConfig.VERSION_NAME, "1.${r.code}", UpdateChecker.mb(r.size))
         val n = NotificationCompat.Builder(c, CH_UPDATE)

@@ -166,6 +166,10 @@ object RoomClient {
     fun latestNote(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
         rpc("board_latest", base(context, roomId), cb)
 
+    /** Tema kembar: simpan warna tema HP ini di semua room yang diikuti. */
+    fun setTheme(context: Context, theme: String, cb: (JSONObject?) -> Unit) =
+        rpc("room_set_theme", JSONObject().put("p_device", deviceId(context)).put("p_theme", theme), cb)
+
     fun shareCode(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
         rpc("room_share_code", base(context, roomId), cb)
 

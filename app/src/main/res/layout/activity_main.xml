@@ -210,11 +210,39 @@
             <TextView style="@style/MenuTileLabel" android:text="@string/menu_streak" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/btn_notif" style="@style/MenuTile"
+        <LinearLayout android:id="@+id/btn_theme" style="@style/MenuTile"
             android:layout_marginStart="5dp">
-            <TextView style="@style/MenuTileIcon" android:text="🔔" />
-            <TextView style="@style/MenuTileLabel" android:text="@string/menu_notif" />
+            <TextView style="@style/MenuTileIcon" android:text="🎨" />
+            <TextView style="@style/MenuTileLabel" android:text="@string/menu_theme" />
+            <TextView
+                android:id="@+id/tv_theme_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#00E5FF"
+                android:textSize="11sp" />
         </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/btn_notif"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_tile"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:padding="12dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔔" android:textSize="18sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/menu_notif"
+            android:textColor="#E6EDF3"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <TextView

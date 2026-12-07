@@ -72,10 +72,25 @@ object Yf3d {
 
     fun normalize(id: String?): String = if (id != null && id in ORDER) id else "cat"
 
-    fun html(ctx: Context, file: String, animal: String, style: String = "normal"): String =
-        ctx.assets.open("cat3d/$file").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    fun html(ctx: Context, file: String, animal: String, style: String = "normal"): String {
+        var h = ctx.assets.open("cat3d/$file").bufferedReader(Charsets.UTF_8).use { it.readText() }
             .replace("__ANIMAL__", normalize(animal))
             .replace("__STYLE__", normalizeStyle(style))
+        if (file == "index.html") {
+            // Halaman preview ikut tema warna aplikasi
+            val t = YfTheme.current(ctx)
+            fun x(c: Int) = t.hex(c)
+            val css = "<style>html,body{background:${x(t.bg)}!important;color:${x(t.text)}}" +
+                ".chip{background:${x(t.surface)};border-color:${x(t.border)};color:${x(t.muted)}}" +
+                ".chip.active{border-color:${x(t.accent)};color:${x(t.accent)}}" +
+                "#styles{background:${x(t.surface)}}.st{color:${x(t.muted)}}.st.active{background:${x(t.surface2)};color:${x(t.text)}}" +
+                "button{background:${x(t.surface)};border-color:${x(t.border)};color:${x(t.text)}}" +
+                "button.active{background:${x(t.accent)};border-color:${x(t.accent)};color:${x(t.onAccent)}}" +
+                "#status{color:${x(t.text)};text-shadow:none}#hint,#credit{color:${x(t.muted)}}</style></head>"
+            h = h.replace("</head>", css).replace("background:0x10131b", "background:0x" + x(t.bg).removePrefix("#"))
+        }
+        return h
+    }
 
     /** Gambar kecil hewan untuk menu utama (assets/cat3d/thumbs/<id>_<gaya>.png), null = tidak ada. */
     fun thumbPath(ctx: Context, id: String, style: String): String? {
