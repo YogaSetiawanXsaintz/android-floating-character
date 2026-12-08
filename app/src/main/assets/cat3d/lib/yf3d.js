@@ -32,10 +32,12 @@ var YF3D = (function () {
               fx: ['Idle', 'Wave', 'Walk', 'Run', 'Jump', 'Dance', 'Selfie', 'Clap', 'Shy', 'Hug', 'Sleep', 'Love'] },
     nabila: { name: 'Nabila', builtin: 'chibi', kind: 'nabila', secret: true, yaw: 0, sound: 'Hehe 🌸',
               fx: ['Idle', 'Wave', 'Thumb', 'Pout', 'Rose', 'Look', 'Walk', 'Run', 'Jump', 'Dance', 'Selfie', 'Clap', 'Shy', 'Hug', 'Sleep', 'Love'] },
+    maruko: { name: 'Maruko-chan', builtin: 'chibi', kind: 'maruko', secret: true, yaw: 0, sound: 'Halo! 🌸',
+              fx: ['Idle', 'Wave', 'Walk', 'Run', 'Jump', 'Dance', 'Clap', 'Shy', 'Sleep', 'Love', 'Look'] },
     zebra: { name: 'Zebra', url: LOCAL + 'zebra.glb', yaw: 0, fx: ['Idle', 'Walk', 'Trot', 'Jump', 'Sound'], sound: 'Hiiih!' }
   };
   var NEW = ['shiba', 'husky', 'wolf', 'sheep', 'bull', 'zebra', 'deer'];
-  var ORDER = ['nabila', 'nala', 'cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
+  var ORDER = ['maruko', 'nabila', 'nala', 'cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
   /** Gaya karakter: normal, lucu (kepala besar, warna lembut, hati), ganas (gelap, kemerahan, siaga). */
   var STYLES = { normal: 'Normal', lucu: 'Lucu', ganas: 'Ganas' };
   var LABELS = { Idle: 'Diam', Walk: 'Jalan', Trot: 'Lari kecil', Run: 'Lari', Sit: 'Duduk', Meow: 'Meong',
@@ -47,7 +49,7 @@ var YF3D = (function () {
                     Selfie: 'selfie', Clap: 'clap', Shy: 'shy', Hug: 'hug', Sleep: 'sleep', Love: 'love', Thumb: 'thumb',
                     Pout: 'pout', Look: 'look', Rose: 'rose', Sound: 'wave', Meow: 'wave' };
   var CHIBI_DUR = { wave: 2.6, jump: 3.3, love: 2.6, selfie: 3.4, clap: 3, shy: 3.2, hug: 3.2, thumb: 2.6, pout: 3, look: 3.5, rose: 3.8 };
-  var CREDITS = 'Nala & Nabila: dibuat Your Friends · Hewan ternak, anjing, serigala, rusa, banteng, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
+  var CREDITS = 'Maruko-style chibi fan character (procedural placeholder): Your Friends · Nala & Nabila: dibuat Your Friends · Hewan ternak, anjing, serigala, rusa, banteng, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
                 'Kucing: “Orange Tabby” vinish.dev (CC BY 4.0) · three.js (MIT)';
 
   /** Gambar simbol kecil (hati / tanda marah) untuk gaya Lucu & Ganas. */
