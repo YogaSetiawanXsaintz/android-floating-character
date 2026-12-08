@@ -18,8 +18,15 @@ object Yf3d {
     const val BASE_URL = "https://vinish-models.pages.dev/"
     private const val LOCAL_PREFIX = "/yf-local/"
 
-    val ORDER = listOf("cat", "pug", "shiba", "husky", "wolf", "fox", "pig", "sheep", "llama", "cow", "bull", "horse", "zebra", "deer", "duck")
+    val ORDER = listOf("nabila", "nala", "cat", "pug", "shiba", "husky", "wolf", "fox", "pig", "sheep", "llama", "cow", "bull", "horse", "zebra", "deer", "duck")
     val STYLES = listOf("normal", "lucu", "ganas")
+    /** Karakter rahasia: hanya muncul setelah dibuka lewat menu Kode Gift. */
+    val SECRET = setOf("nala", "nabila")
+    const val KEY_OUTFIT = "chibi_outfit"
+    const val KEY_MASK = "chibi_mask"
+
+    fun isChibi(id: String) = id in SECRET
+    fun isAvailable(ctx: Context, id: String) = id !in SECRET || id in Gifts.unlockedAnimals(ctx)
 
     fun styleName(st: String): String = when (st) { "lucu" -> "Lucu"; "ganas" -> "Ganas"; else -> "Normal" }
     fun normalizeStyle(st: String?): String = if (st != null && st in STYLES) st else "normal"
@@ -39,6 +46,8 @@ object Yf3d {
         "bull" -> "Banteng"
         "zebra" -> "Zebra"
         "deer" -> "Rusa"
+        "nala" -> "Nala"
+        "nabila" -> "Nabila"
         else -> "Kucing"
     }
 
@@ -57,6 +66,8 @@ object Yf3d {
         "bull" -> "Mhoooo!"
         "zebra" -> "Hiiih!"
         "deer" -> "Mbeek!"
+        "nala" -> "Haii! 💗"
+        "nabila" -> "Hehe 🌸"
         else -> "Meong!"
     }
 
@@ -67,15 +78,24 @@ object Yf3d {
         "wolf" -> listOf("Idle", "Look", "Walk", "Run", "Jump", "Attack")
         "bull" -> listOf("Idle", "Walk", "Run", "Jump", "Attack", "Eat")
         "sheep", "zebra" -> listOf("Idle", "Walk", "Trot", "Jump", "Sound")
+        // Lingkaran efek karakter chibi (maksimal 10 + Putar 360° + Lihat 3D)
+        "nala" -> listOf("Wave", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Jump", "Run")
+        "nabila" -> listOf("Wave", "Thumb", "Pout", "Rose", "Look", "Dance", "Selfie", "Shy", "Hug", "Sleep")
         else -> listOf("Idle", "Walk", "Run", "Jump", "Sound")
     }
 
     fun normalize(id: String?): String = if (id != null && id in ORDER) id else "cat"
 
     fun html(ctx: Context, file: String, animal: String, style: String = "normal"): String {
+        val p = ctx.getSharedPreferences(FloatingPetService.PREFS_NAME, Context.MODE_PRIVATE)
+        val unlocked = Gifts.unlockedAnimals(ctx).joinToString(",", "[", "]") { "\"$it\"" }
+        val a = normalize(animal).let { if (isAvailable(ctx, it)) it else "cat" }
         var h = ctx.assets.open("cat3d/$file").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            .replace("__ANIMAL__", normalize(animal))
+            .replace("__ANIMAL__", a)
             .replace("__STYLE__", normalizeStyle(style))
+            .replace("__OUTFIT__", p.getInt(KEY_OUTFIT, 0).toString())
+            .replace("__MASK__", p.getBoolean(KEY_MASK, false).toString())
+            .replace("__UNLOCKED__", unlocked)
         if (file == "index.html") {
             // Halaman preview ikut tema warna aplikasi
             val t = YfTheme.current(ctx)
@@ -94,7 +114,7 @@ object Yf3d {
 
     /** Gambar kecil hewan untuk menu utama (assets/cat3d/thumbs/<id>_<gaya>.png), null = tidak ada. */
     fun thumbPath(ctx: Context, id: String, style: String): String? {
-        val path = "cat3d/thumbs/${normalize(id)}_${normalizeStyle(style)}.png"
+        val path = "cat3d/thumbs/${normalize(id)}_${if (isChibi(id)) "normal" else normalizeStyle(style)}.png"
         return try { ctx.assets.open(path).close(); "file:///android_asset/$path" } catch (e: Exception) { null }
     }
 

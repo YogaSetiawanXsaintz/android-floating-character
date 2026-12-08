@@ -5,12 +5,13 @@
 <!-- three.js dibundel di APK (dilayani dari assets lewat /yf-local/), jadi tidak bergantung CDN -->
 <script src="/yf-local/lib/three.min.js"></script>
 <script src="/yf-local/lib/GLTFLoader.js"></script>
+<script src="/yf-local/lib/chibi.js"></script>
 <script src="/yf-local/lib/yf3d.js"></script>
 </head><body><script>
 (function(){
   if(!window.THREE||!THREE.GLTFLoader||!window.YF3D)return;
   // __ANIMAL__ diganti aplikasi dengan hewan pilihan (cat, pug, fox, pig, llama, cow, horse, duck)
-  var yf=YF3D.create({el:document.body,animal:'__ANIMAL__',style:'__STYLE__',background:null,onReady:function(api){
+  var yf=YF3D.create({el:document.body,animal:'__ANIMAL__',style:'__STYLE__',outfit:'__OUTFIT__',mask:'__MASK__',background:null,onReady:function(api){
     try{ if(window.YFAndroid)YFAndroid.onBounds(JSON.stringify(api.bounds())); }catch(e){}
   }});
   // Dipanggil dari aplikasi (FloatingPetService)

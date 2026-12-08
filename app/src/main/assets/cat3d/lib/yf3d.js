@@ -27,15 +27,27 @@ var YF3D = (function () {
     deer:  { name: 'Rusa', url: LOCAL + 'deer.glb', yaw: 0, fx: ['Idle', 'Look', 'Walk', 'Run', 'Jump', 'Eat'], sound: 'Mbeek!' },
     bull:  { name: 'Banteng', url: LOCAL + 'bull.glb', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Attack', 'Eat'], sound: 'Mhoooo!' },
     sheep: { name: 'Domba', url: LOCAL + 'sheep.glb', yaw: 0, fx: ['Idle', 'Walk', 'Trot', 'Jump', 'Sound'], sound: 'Mbeeek!' },
+    // Karakter rahasia (terbuka lewat menu Kode Gift)
+    nala:   { name: 'Nala', builtin: 'chibi', kind: 'nala', secret: true, yaw: 0, sound: 'Haii! 💗',
+              fx: ['Idle', 'Wave', 'Walk', 'Run', 'Jump', 'Dance', 'Selfie', 'Clap', 'Shy', 'Hug', 'Sleep', 'Love'] },
+    nabila: { name: 'Nabila', builtin: 'chibi', kind: 'nabila', secret: true, yaw: 0, sound: 'Hehe 🌸',
+              fx: ['Idle', 'Wave', 'Thumb', 'Pout', 'Rose', 'Look', 'Walk', 'Run', 'Jump', 'Dance', 'Selfie', 'Clap', 'Shy', 'Hug', 'Sleep', 'Love'] },
     zebra: { name: 'Zebra', url: LOCAL + 'zebra.glb', yaw: 0, fx: ['Idle', 'Walk', 'Trot', 'Jump', 'Sound'], sound: 'Hiiih!' }
   };
   var NEW = ['shiba', 'husky', 'wolf', 'sheep', 'bull', 'zebra', 'deer'];
-  var ORDER = ['cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
+  var ORDER = ['nabila', 'nala', 'cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
   /** Gaya karakter: normal, lucu (kepala besar, warna lembut, hati), ganas (gelap, kemerahan, siaga). */
   var STYLES = { normal: 'Normal', lucu: 'Lucu', ganas: 'Ganas' };
   var LABELS = { Idle: 'Diam', Walk: 'Jalan', Trot: 'Lari kecil', Run: 'Lari', Sit: 'Duduk', Meow: 'Meong',
-                 Jump: 'Lompat', Eat: 'Makan', Look: 'Mengintai', Sound: 'Bersuara', Attack: 'Menyerang' };
-  var CREDITS = 'Hewan ternak, anjing, serigala, rusa, banteng, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
+                 Jump: 'Lompat', Eat: 'Makan', Look: 'Mengintai', Sound: 'Bersuara', Attack: 'Menyerang',
+                 Wave: 'Melambai', Dance: 'Menari', Selfie: 'Selfie', Clap: 'Tepuk tangan', Shy: 'Malu', Hug: 'Peluk',
+                 Sleep: 'Tidur', Love: 'Kirim cinta', Thumb: '👍 Jempol', Pout: '😗 Cemberut', Rose: '🌹 Kasih mawar' };
+  /** Nama aksi mesin chibi untuk tiap efek + lama aksi (detik, lalu kembali Diam). */
+  var CHIBI_ACT = { Idle: 'idle', Walk: 'walk', Trot: 'walk', Run: 'run', Jump: 'jump', Wave: 'wave', Dance: 'dance',
+                    Selfie: 'selfie', Clap: 'clap', Shy: 'shy', Hug: 'hug', Sleep: 'sleep', Love: 'love', Thumb: 'thumb',
+                    Pout: 'pout', Look: 'look', Rose: 'rose', Sound: 'wave', Meow: 'wave' };
+  var CHIBI_DUR = { wave: 2.6, jump: 3.3, love: 2.6, selfie: 3.4, clap: 3, shy: 3.2, hug: 3.2, thumb: 2.6, pout: 3, look: 3.5, rose: 3.8 };
+  var CREDITS = 'Nala & Nabila: dibuat Your Friends · Hewan ternak, anjing, serigala, rusa, banteng, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
                 'Kucing: “Orange Tabby” vinish.dev (CC BY 4.0) · three.js (MIT)';
 
   /** Gambar simbol kecil (hati / tanda marah) untuk gaya Lucu & Ganas. */
@@ -110,7 +122,7 @@ var YF3D = (function () {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
     el.appendChild(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x55566a, 2.0));
+    var hemi = new THREE.HemisphereLight(0xffffff, 0x55566a, 2.0); scene.add(hemi);
     var key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(2, 4, 3); scene.add(key);
     var fill = new THREE.DirectionalLight(0xffb36b, 1.0); fill.position.set(-3, 1, -2); scene.add(fill);
 
@@ -175,6 +187,12 @@ var YF3D = (function () {
     }
 
     function play(name) {
+      if (chibi) {
+        state.fx = name; state.fxAt = performance.now();
+        if (name === 'Love') chibi.emit('heart', 10);
+        if (name === 'Wave' || name === 'Sound') chibi.emit('heart', 3);
+        return;
+      }
       if (style === 'ganas' && (name === 'Sound' || name === 'Meow') && actions.Attack) name = 'Attack';
       state.fx = name; state.fxAt = performance.now();
       if (name === 'Jump' && !actions.Jump) state.hopUntil = performance.now() + 900;
@@ -188,7 +206,8 @@ var YF3D = (function () {
       active = a;
     }
 
-    var style = STYLES[opts.style] ? opts.style : 'normal';
+    var chibi = null;
+    var style = STYLES[opts.style] && info.builtin !== 'chibi' ? opts.style : 'normal';
     var headBone = null, headBase = null, mats = [], fxSprite = null;
     function applyStyle() {
       if (!model) return;
@@ -206,7 +225,7 @@ var YF3D = (function () {
     }
     function onModel(scn, anims) {
       model = scn;
-      model.traverse(function (o) {
+      if (!chibi) model.traverse(function (o) {
         if (!headBone && /^head$/i.test(o.name)) headBone = o;
         if (o.isMesh) {
           o.material = Array.isArray(o.material) ? o.material.map(function (m) { return m.clone(); }) : o.material.clone();
@@ -234,6 +253,17 @@ var YF3D = (function () {
     }
     if (info.builtin === 'duck') {
       setTimeout(function () { onModel(buildDuck(), null); }, 0);
+    } else if (info.builtin === 'chibi') {
+      setTimeout(function () {
+        // Karakter chibi memakai lampu lembut tanpa tone mapping (warna pastel tidak pudar)
+        renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;
+        hemi.color.setHex(0xfff4ee); hemi.groundColor.setHex(0x3a2838); hemi.intensity = 0.85;
+        key.intensity = 0.95; fill.color.setHex(0xff9ad5); fill.intensity = 0.45;
+        chibi = window.YFChibi.build(info.kind);
+        chibi.setOutfit(parseInt(opts.outfit, 10) || 0);
+        if (opts.mask === true || opts.mask === 'true') chibi.setMask(true);
+        onModel(chibi.group, null);
+      }, 0);
     } else new THREE.GLTFLoader().load(info.url, function (gltf) { onModel(gltf.scene, gltf.animations); }, function (xhr) {
       if (opts.onProgress && xhr.total > 0) opts.onProgress(Math.round(xhr.loaded / xhr.total * 100));
     }, function (err) {
@@ -296,7 +326,12 @@ var YF3D = (function () {
         hop.scale.set(1.08, 0.97, 1.08);
         if (calm) { hop.rotation.x = 0.05; hop.position.x = Math.sin(t * 40) * h * 0.003; }
       }
-      if (now < state.hopUntil) {
+      if (chibi) {
+        var ca = CHIBI_ACT[state.fx] || 'idle', ct = (now - state.fxAt) / 1000;
+        if (CHIBI_DUR[ca] && ct > CHIBI_DUR[ca]) { state.fx = 'Idle'; ca = 'idle'; }
+        chibi.update(t, dt, ca, ct);
+      }
+      if (!chibi && now < state.hopUntil) {
         var dur = state.fx === 'Jump' ? 900 : 500;
         var q = 1 - (state.hopUntil - now) / dur;
         hop.position.y = Math.sin(Math.max(0, Math.min(1, q)) * Math.PI) * h * (state.fx === 'Jump' ? 0.35 : 0.15);
@@ -311,7 +346,7 @@ var YF3D = (function () {
         dp.beakLow.position.y = state.fx === 'Sound' && now - state.fxAt < 1200 ? -0.09 - Math.abs(Math.sin(t * 14)) * 0.07 : -0.09;
         dp.head.rotation.y = state.fx === 'Idle' ? Math.sin(t * 1.3) * 0.3 : 0;
       }
-      if (info.procedural || !mixer) {
+      if ((info.procedural || !mixer) && !chibi) {
         var spd = state.fx === 'Walk' ? 9 : state.fx === 'Run' ? 16 : 0;
         if (spd) { // jalan bergoyang khas bebek
           hop.rotation.z = Math.sin(t * spd) * 0.16;
@@ -346,6 +381,12 @@ var YF3D = (function () {
       },
       endView: function () { state.viewing = false; },
       bounds: bounds,
+      /** Karakter chibi: model baju & masker. */
+      outfits: function () { return chibi ? chibi.outfits : []; },
+      canMask: function () { return !!(chibi && chibi.canMask); },
+      setOutfit: function (i) { if (chibi) chibi.setOutfit(i); },
+      setMask: function (on) { if (chibi) chibi.setMask(on); },
+      hasMask: function () { return !!(chibi && chibi.hasMask()); },
       /** Ganti gaya: 'normal', 'lucu', 'ganas'. */
       setStyle: function (st) { style = STYLES[st] ? st : 'normal'; applyStyle(); },
       getStyle: function () { return style; },
