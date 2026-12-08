@@ -1457,7 +1457,7 @@ class FloatingPetService : Service() {
 
     private fun animalEmoji(id: String): String = when (id) {
         "pug" -> "🐶"; "fox" -> "🦊"; "pig" -> "🐷"; "llama" -> "🦙"
-        "cow" -> "🐮"; "horse" -> "🐴"; "duck" -> "🦆"; else -> "🐱"
+        "cow" -> "🐮"; "horse" -> "🐴"; "duck" -> "🦆"; "nala" -> "👧"; "nabila" -> "🧕"; else -> "🐱"
     }
 
     private fun effectItems(is3d: Boolean): List<EffectItem> {
@@ -1478,16 +1478,27 @@ class FloatingPetService : Service() {
                 "Run" -> EffectItem("⚡", getString(R.string.fx_run), k)
                 "Sit" -> EffectItem("🪑", getString(R.string.fx_sit), k)
                 "Meow" -> EffectItem("🎵", getString(R.string.fx_meow), k)
-                "Look" -> EffectItem("👀", getString(R.string.fx_look), k)
+                "Look" -> if (currentAnimal == "nabila") EffectItem("🫡", getString(R.string.fx_lookfar), k) else EffectItem("👀", getString(R.string.fx_look), k)
                 "Jump" -> EffectItem("⬆️", getString(R.string.fx_jump), k)
                 "Eat" -> EffectItem("🍎", getString(R.string.fx_eat), k)
                 "Attack" -> EffectItem("💥", getString(R.string.fx_attack), k)
+                "Wave" -> EffectItem("👋", getString(R.string.fx_wave), k)
+                "Dance" -> EffectItem("💃", getString(R.string.fx_dance), k)
+                "Selfie" -> EffectItem("🤳", getString(R.string.fx_selfie), k)
+                "Clap" -> EffectItem("👏", getString(R.string.fx_clap), k)
+                "Shy" -> EffectItem("☺️", getString(R.string.fx_shy), k)
+                "Hug" -> EffectItem("🤗", getString(R.string.fx_hug), k)
+                "Sleep" -> EffectItem("😴", getString(R.string.fx_sleep), k)
+                "Love" -> EffectItem("💗", getString(R.string.fx_love), k)
+                "Thumb" -> EffectItem("👍", getString(R.string.fx_thumb), k)
+                "Pout" -> EffectItem("😗", getString(R.string.fx_pout), k)
+                "Rose" -> EffectItem("🌹", getString(R.string.fx_rose), k)
                 else -> EffectItem("🔊", getString(R.string.fx_sound), k)
             }
         }
-        // Maksimal 8 tombol: efek hewan + Putar 360° + Lihat 3D
-        return (fx + EffectItem("🔄", getString(R.string.fx_spin360), "Spin360") +
-            EffectItem("🧊", getString(R.string.fx_view3d), "View3D")).take(8)
+        // Maksimal 12 tombol: efek karakter + Putar 360° + Lihat 3D
+        return (fx.take(10) + EffectItem("🔄", getString(R.string.fx_spin360), "Spin360") +
+            EffectItem("🧊", getString(R.string.fx_view3d), "View3D"))
     }
 
     /**

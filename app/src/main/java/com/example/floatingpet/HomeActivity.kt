@@ -148,6 +148,9 @@ class HomeActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.btn_streak).setOnClickListener {
             startActivity(Intent(this, StreakActivity::class.java))
         }
+        findViewById<android.view.View>(R.id.btn_gift).setOnClickListener {
+            startActivity(Intent(this, GiftActivity::class.java))
+        }
         findViewById<android.view.View>(R.id.btn_theme).setOnClickListener {
             startActivity(Intent(this, ThemeActivity::class.java))
         }
@@ -213,6 +216,8 @@ class HomeActivity : AppCompatActivity() {
         refreshStateText(running)
         refreshChatStatus()
         findViewById<TextView>(R.id.tv_theme_name).text = YfTheme.current(this).name
+        findViewById<TextView>(R.id.tv_gift_sub).text =
+            getString(R.string.menu_gift_sub_fmt, Gifts.unlockedGifts(this).size, Gifts.ALL.size)
     }
 
     private fun setSwitch(on: Boolean) {

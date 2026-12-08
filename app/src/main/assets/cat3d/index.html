@@ -18,19 +18,29 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10131b;col
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
 #status{position:absolute;top:108px;left:12px;right:12px;text-align:center;color:#c9d2e3;font-size:13px;text-shadow:0 1px 4px #000;z-index:2;pointer-events:none}
 #hint{position:absolute;bottom:128px;right:12px;font-size:11px;color:#8994a8;z-index:2}
-#controls{position:absolute;bottom:34px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 8px;z-index:3}
+#controls{position:absolute;bottom:38px;left:0;right:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);justify-content:start;gap:7px;padding:0 10px;overflow-x:auto;z-index:3;scrollbar-width:none}
+#controls::-webkit-scrollbar{display:none}
+#controls button{white-space:nowrap}
+#outfits{position:absolute;top:54px;left:0;right:0;display:none;gap:7px;overflow-x:auto;padding:2px 12px;z-index:3;scrollbar-width:none}
+#outfits::-webkit-scrollbar{display:none}
+.of{flex:none;border:1.5px solid #48536b;border-radius:16px;background:#1a2232;color:#c9d2e3;padding:7px 12px;font-size:12.5px;white-space:nowrap}
+.of.active{background:#B266FF;border-color:#B266FF;color:#fff;font-weight:bold}
+.of.mask{border-style:dashed}
+.chip b.gift{background:#B266FF}
 button{border:1px solid #48536b;border-radius:20px;background:#202a3b;color:#fff;padding:10px 14px;font-size:13px}
 button.active{background:#7357db;border-color:#a995ff}
-#credit{position:absolute;bottom:6px;left:8px;right:8px;text-align:center;font-size:9px;color:#6f7a8e;line-height:1.3}
+#credit{position:absolute;bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;left:8px;right:8px;text-align:center;font-size:9px;color:#6f7a8e;line-height:1.3}
 </style>
 <script src="/yf-local/lib/three.min.js"></script>
 <script src="/yf-local/lib/OrbitControls.js"></script>
 <script src="/yf-local/lib/GLTFLoader.js"></script>
+<script src="/yf-local/lib/chibi.js"></script>
 <script src="/yf-local/lib/yf3d.js"></script>
 </head>
 <body>
 <div id="chips"></div>
 <div id="styles"><div class="st" data-s="normal">Normal</div><div class="st" data-s="lucu">🥰 Lucu</div><div class="st" data-s="ganas">😠 Ganas</div></div>
+<div id="outfits"></div>
 <div id="stage"></div>
 <div id="status">Menyiapkan mesin 3D…</div>
 <div id="hint">Geser untuk memutar · cubit untuk zoom</div>
@@ -42,7 +52,10 @@ button.active{background:#7357db;border-color:#a995ff}
 var status=document.getElementById('status'),stage=document.getElementById('stage'),controls=document.getElementById('controls'),chips=document.getElementById('chips');
 if(!window.THREE||!THREE.GLTFLoader||!window.YF3D){status.textContent='Mesin 3D gagal dimuat.';return;}
 document.getElementById('credit').textContent=YF3D.CREDITS;
-var current='__ANIMAL__',style='__STYLE__',yf=null;
+var current='__ANIMAL__',style='__STYLE__',yf=null,outfit=parseInt('__OUTFIT__',10)||0,mask='__MASK__'==='true';
+var UNLOCKED=[];try{UNLOCKED=JSON.parse('__UNLOCKED__');}catch(e){}
+function visible(id){var a=YF3D.ANIMALS[id];return a&&(!a.secret||UNLOCKED.indexOf(id)>=0);}
+var outfitsEl=document.getElementById('outfits'),stylesEl=document.getElementById('styles');
 if(!YF3D.STYLES[style])style='normal';
 var sts=document.querySelectorAll('.st');
 function markStyle(){for(var i=0;i<sts.length;i++)sts[i].classList.toggle('active',sts[i].getAttribute('data-s')===style);}
@@ -50,8 +63,8 @@ for(var i=0;i<sts.length;i++)sts[i].onclick=function(){style=this.getAttribute('
   try{ if(window.YFAndroid)YFAndroid.onStyle(style); }catch(e){}
   if(yf&&yf.setStyle)yf.setStyle(style);};
 markStyle();
-YF3D.ORDER.forEach(function(id){
-  var b=document.createElement('div');b.className='chip';b.textContent=YF3D.ANIMALS[id].name;if(YF3D.NEW.indexOf(id)>=0){var n=document.createElement('b');n.textContent='BARU';b.appendChild(n);}b.setAttribute('data-id',id);
+YF3D.ORDER.filter(visible).forEach(function(id){
+  var b=document.createElement('div');b.className='chip';b.textContent=YF3D.ANIMALS[id].name;if(YF3D.ANIMALS[id].secret){var g=document.createElement('b');g.className='gift';g.textContent='🎁 GIFT';b.appendChild(g);}else if(YF3D.NEW.indexOf(id)>=0){var n=document.createElement('b');n.textContent='BARU';b.appendChild(n);}b.setAttribute('data-id',id);
   b.onclick=function(){select(id);};chips.appendChild(b);
 });
 function select(id){
@@ -62,11 +75,26 @@ function select(id){
   stage.innerHTML='';controls.innerHTML='';
   var info=YF3D.ANIMALS[id];
   status.textContent='Memuat '+info.name+'…';
-  yf=YF3D.create({el:stage,animal:id,style:style,orbit:true,background:0x10131b,margin:1.25,
+  var isChibi=info.builtin==='chibi';stylesEl.style.display=isChibi?'none':'flex';outfitsEl.style.display='none';outfitsEl.innerHTML='';
+  yf=YF3D.create({el:stage,animal:id,style:style,outfit:outfit,mask:mask,orbit:true,background:0x10131b,margin:1.25,
     onProgress:function(p){status.textContent='Memuat '+info.name+'… '+p+'%';},
     onError:function(m){status.textContent=m;},
     onReady:function(api){
       status.textContent=info.name+' siap! Putar dan coba animasinya.'+(info.procedural?' (gerak buatan)':'');
+      var ofs=api.outfits();
+      if(ofs.length>1||api.canMask()){
+        outfitsEl.style.display='flex';
+        if(api.canMask()){var mk=document.createElement('div');mk.className='of mask';
+          var mt=function(){mk.textContent='😷 Masker: '+(api.hasMask()?'pakai':'lepas');mk.classList.toggle('active',api.hasMask());};
+          mk.onclick=function(){api.setMask(!api.hasMask());mask=api.hasMask();mt();try{if(window.YFAndroid)YFAndroid.onMask(mask);}catch(e){}};mt();outfitsEl.appendChild(mk);}
+        ofs.forEach(function(n,i){var d=document.createElement('div');d.className='of'+(i===outfit?' active':'');d.textContent=n;
+          d.onclick=function(){outfit=i;api.setOutfit(i);mask=api.hasMask();
+            var all=outfitsEl.querySelectorAll('.of');for(var j=0;j<all.length;j++)if(!all[j].classList.contains('mask'))all[j].classList.toggle('active',all[j]===d);
+            var mk2=outfitsEl.querySelector('.mask');if(mk2){mk2.textContent='😷 Masker: '+(mask?'pakai':'lepas');mk2.classList.toggle('active',mask);}
+            try{if(window.YFAndroid){YFAndroid.onOutfit(i);YFAndroid.onMask(mask);}}catch(e){}};
+          outfitsEl.appendChild(d);});
+        if(outfit>0&&outfit<ofs.length)api.setOutfit(outfit);if(mask)api.setMask(true);
+      }
       info.fx.forEach(function(k){
         var b=document.createElement('button');b.textContent=YF3D.LABELS[k];b.setAttribute('data-fx',k);
         if(k==='Idle')b.classList.add('active');
@@ -75,7 +103,7 @@ function select(id){
       });
     }});
 }
-select(YF3D.ANIMALS[current]?current:'cat');
+select(visible(current)?current:'cat');
 })();
 </script>
 </body>

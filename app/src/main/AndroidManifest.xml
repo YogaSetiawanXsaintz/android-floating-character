@@ -141,6 +141,12 @@
         </activity-alias>
 
         <activity
+            android:name=".GiftActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:parentActivityName=".HomeActivity" />
+
+        <activity
             android:name=".ThemeActivity"
             android:exported="false"
             android:parentActivityName=".HomeActivity" />
