@@ -18,10 +18,10 @@ object Yf3d {
     const val BASE_URL = "https://vinish-models.pages.dev/"
     private const val LOCAL_PREFIX = "/yf-local/"
 
-    val ORDER = listOf("nabila", "nala", "cat", "pug", "shiba", "husky", "wolf", "fox", "pig", "sheep", "llama", "cow", "bull", "horse", "zebra", "deer", "duck")
+    val ORDER = listOf("maruko", "nabila", "nala", "cat", "pug", "shiba", "husky", "wolf", "fox", "pig", "sheep", "llama", "cow", "bull", "horse", "zebra", "deer", "duck")
     val STYLES = listOf("normal", "lucu", "ganas")
     /** Karakter rahasia: hanya muncul setelah dibuka lewat menu Kode Gift. */
-    val SECRET = setOf("nala", "nabila")
+    val SECRET = setOf("nala", "nabila", "maruko")
     const val KEY_OUTFIT = "chibi_outfit"
     const val KEY_MASK = "chibi_mask"
 
@@ -48,6 +48,7 @@ object Yf3d {
         "deer" -> "Rusa"
         "nala" -> "Nala"
         "nabila" -> "Nabila"
+        "maruko" -> "Maruko-chan"
         else -> "Kucing"
     }
 
@@ -68,6 +69,7 @@ object Yf3d {
         "deer" -> "Mbeek!"
         "nala" -> "Haii! 💗"
         "nabila" -> "Hehe 🌸"
+        "maruko" -> "Halo! 🌸"
         else -> "Meong!"
     }
 
@@ -81,6 +83,7 @@ object Yf3d {
         // Lingkaran efek karakter chibi (berhalaman, semua gerakan)
         "nala" -> listOf("Wave", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
         "nabila" -> listOf("Wave", "Thumb", "Pout", "Rose", "Look", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
+        "maruko" -> listOf("Wave", "Look", "Dance", "Clap", "Shy", "Sleep", "Love", "Walk", "Run", "Jump")
         else -> listOf("Idle", "Walk", "Run", "Jump", "Sound")
     }
 
