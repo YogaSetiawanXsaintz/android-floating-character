@@ -72,6 +72,9 @@ class NotifySettingsActivity : AppCompatActivity() {
 
         body.addView(toggle(NotifyCenter.KEY_MSG, getString(R.string.nset_msg), getString(R.string.nset_msg_desc)))
         body.addView(toggle(NotifyCenter.KEY_COUPLE, getString(R.string.nset_couple), getString(R.string.nset_couple_desc)))
+        // Kirim gerakan ke pasangan
+        body.addView(toggle(Gestures.KEY_RECEIVE, getString(R.string.gset_receive), getString(R.string.gset_receive_desc)))
+        body.addView(toggle(Gestures.KEY_QUIET, getString(R.string.gset_quiet), getString(R.string.gset_quiet_desc), def = false))
         body.addView(toggle(NotifyCenter.KEY_UPDATE, getString(R.string.nset_update), getString(R.string.nset_update_desc)))
         body.addView(toggle(NotifyCenter.KEY_BACKGROUND, getString(R.string.nset_bg), getString(R.string.nset_bg_desc)))
 
@@ -84,7 +87,7 @@ class NotifySettingsActivity : AppCompatActivity() {
         body.addView(label(getString(R.string.nset_pet_note), 12f, "#8B949E").apply { setPadding(0, dp(10), 0, 0) })
     }
 
-    private fun toggle(key: String, title: String, desc: String): LinearLayout {
+    private fun toggle(key: String, title: String, desc: String, def: Boolean = true): LinearLayout {
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(12), dp(10), dp(12))
@@ -97,7 +100,7 @@ class NotifySettingsActivity : AppCompatActivity() {
         texts.addView(label(desc, 12f, "#8B949E").apply { setPadding(0, dp(2), 0, 0) })
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw = SwitchCompat(this).apply {
-            isChecked = NotifyCenter.isOn(this@NotifySettingsActivity, key)
+            isChecked = NotifyCenter.isOn(this@NotifySettingsActivity, key, def)
             setOnCheckedChangeListener { _, on ->
                 NotifyCenter.setOn(this@NotifySettingsActivity, key, on)
                 if (on && !NotifyCenter.canPost(this@NotifySettingsActivity) && Build.VERSION.SDK_INT >= 33) {

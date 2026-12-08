@@ -77,6 +77,30 @@ object RoomClient {
         prefs(context).edit().putString(KEY_ROOM_READS, r.toString()).apply()
     }
 
+    // ---------- Kirim gerakan ----------
+    fun gestureSend(context: Context, roomId: String, toNick: String, gesture: String, cb: (JSONObject?) -> Unit) =
+        rpc("gesture_send", base(context, roomId).put("p_to_nick", toNick).put("p_gesture", gesture), cb)
+
+    fun gestureInbox(context: Context, cb: (JSONObject?) -> Unit) = rpc("gesture_inbox", base(context), cb)
+
+    fun gestureMute(context: Context, roomId: String, nick: String, mute: Boolean, cb: (JSONObject?) -> Unit) =
+        rpc("gesture_mute", base(context, roomId).put("p_nick", nick).put("p_mute", mute), cb)
+
+    fun gestureMutes(context: Context, roomId: String, cb: (JSONObject?) -> Unit) =
+        rpc("gesture_mutes", base(context, roomId), cb)
+
+    // ---------- Hari-hari kita ----------
+    fun momentsList(context: Context, roomId: String, cb: (JSONObject?) -> Unit) = rpc("moments_list", base(context, roomId), cb)
+
+    fun momentsSetSince(context: Context, roomId: String, day: String?, cb: (JSONObject?) -> Unit) =
+        rpc("moments_set_since", base(context, roomId).put("p_day", day ?: JSONObject.NULL), cb)
+
+    fun momentsAdd(context: Context, roomId: String, icon: String, name: String, day: String, yearly: Boolean, cb: (JSONObject?) -> Unit) =
+        rpc("moments_add", base(context, roomId).put("p_icon", icon).put("p_name", name).put("p_day", day).put("p_yearly", yearly), cb)
+
+    fun momentsDelete(context: Context, roomId: String, id: Long, cb: (JSONObject?) -> Unit) =
+        rpc("moments_delete", base(context, roomId).put("p_id", id), cb)
+
     fun forgetRoom(context: Context, roomId: String) {
         val r = reads(context)
         r.remove(roomId)

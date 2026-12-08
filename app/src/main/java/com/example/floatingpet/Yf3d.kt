@@ -78,9 +78,9 @@ object Yf3d {
         "wolf" -> listOf("Idle", "Look", "Walk", "Run", "Jump", "Attack")
         "bull" -> listOf("Idle", "Walk", "Run", "Jump", "Attack", "Eat")
         "sheep", "zebra" -> listOf("Idle", "Walk", "Trot", "Jump", "Sound")
-        // Lingkaran efek karakter chibi (maksimal 10 + Putar 360° + Lihat 3D)
-        "nala" -> listOf("Wave", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Jump", "Run")
-        "nabila" -> listOf("Wave", "Thumb", "Pout", "Rose", "Look", "Dance", "Selfie", "Shy", "Hug", "Sleep")
+        // Lingkaran efek karakter chibi (berhalaman, semua gerakan)
+        "nala" -> listOf("Wave", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
+        "nabila" -> listOf("Wave", "Thumb", "Pout", "Rose", "Look", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
         else -> listOf("Idle", "Walk", "Run", "Jump", "Sound")
     }
 

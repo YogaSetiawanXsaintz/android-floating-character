@@ -78,7 +78,7 @@ object NotifyCenter {
     private var running = false
 
     private fun prefs(c: Context) = c.getSharedPreferences(FloatingPetService.PREFS_NAME, Context.MODE_PRIVATE)
-    fun isOn(c: Context, key: String) = prefs(c).getBoolean(key, true)
+    fun isOn(c: Context, key: String, def: Boolean = true) = prefs(c).getBoolean(key, def)
     fun setOn(c: Context, key: String, on: Boolean) {
         prefs(c).edit().putBoolean(key, on).apply()
         apply(c)
@@ -152,6 +152,10 @@ object NotifyCenter {
         if (!wantRooms || prefs(ctx).getString(RoomClient.KEY_DEVICE_ID, null) == null) {
             running = false; done(); return
         }
+        // Gerakan dari pasangan saat karakter melayang tidak aktif: tampilkan sebagai notifikasi,
+        // lalu diputar begitu karakter ditampilkan lagi.
+        if (!FloatingPetService.isRunning) Gestures.poll(ctx) { fresh -> fresh.forEach { Gestures.notify(ctx, it) } }
+        Moments.checkReminders(ctx)
         RoomClient.list(ctx) { json ->
             try {
                 json?.optJSONArray("rooms")?.let { handleRooms(ctx, it) }
@@ -366,6 +370,38 @@ object NotifyCenter {
             .build()
         NotificationManagerCompat.from(c).notify(nid, n)
         main.postDelayed({ NotificationManagerCompat.from(c).cancel(nid) }, 4000)
+    }
+
+    /** Pengingat Hari-hari kita (H-1 & hari H). Ketuk = buka halaman Hari-hari kita. */
+    fun postInfo(c: Context, nid: Int, title: String, text: String) {
+        if (!canPost(c) || !isOn(c, KEY_COUPLE)) return
+        createChannels(c)
+        val pi = PendingIntent.getActivity(c, nid,
+            Intent(c, MomentsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(c, CH_COUPLE)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        NotificationManagerCompat.from(c).notify(nid, n)
+    }
+
+    /** Gerakan dari pasangan (saat layar mati / karakter tidak tampil). Ketuk = buka aplikasi. */
+    fun postGesture(c: Context, from: String, what: String) {
+        if (!canPost(c)) return
+        createChannels(c)
+        val nid = 5000 + (from.hashCode() and 0xfff)
+        val n = NotificationCompat.Builder(c, CH_COUPLE)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle("💞 $from")
+            .setContentText(c.getString(R.string.gesture_notif_fmt, what))
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(c, nid) {})
+            .build()
+        NotificationManagerCompat.from(c).notify(nid, n)
     }
 
     /** Hapus notifikasi pesan room ini (dipanggil saat room dibuka di aplikasi). */
