@@ -148,6 +148,9 @@ class HomeActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.btn_streak).setOnClickListener {
             startActivity(Intent(this, StreakActivity::class.java))
         }
+        findViewById<android.view.View>(R.id.btn_moments).setOnClickListener {
+            startActivity(Intent(this, MomentsActivity::class.java))
+        }
         findViewById<android.view.View>(R.id.btn_gift).setOnClickListener {
             startActivity(Intent(this, GiftActivity::class.java))
         }
@@ -216,6 +219,8 @@ class HomeActivity : AppCompatActivity() {
         refreshStateText(running)
         refreshChatStatus()
         findViewById<TextView>(R.id.tv_theme_name).text = YfTheme.current(this).name
+        val tg = Moments.together(Moments.cached(this).since)
+        findViewById<TextView>(R.id.tv_moments_sub).text = if (tg != null) getString(R.string.mom_sub_fmt, tg[0]) else ""
         findViewById<TextView>(R.id.tv_gift_sub).text =
             getString(R.string.menu_gift_sub_fmt, Gifts.unlockedGifts(this).size, Gifts.ALL.size)
     }

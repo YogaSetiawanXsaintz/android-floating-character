@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.PowerManager
+import android.widget.HorizontalScrollView
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -123,6 +124,7 @@ class FloatingPetService : Service() {
     private lateinit var pet3dView: WebView
     // Menu efek melingkar (tekan lama -> tab Efek). Hilang begitu satu efek dipilih.
     private var effectMenuView: View? = null
+    private var effectPage = 0
     private val effectMenuTimeout = Runnable { closeEffectMenu() }
     private lateinit var meowBubble: TextView
     private lateinit var petBadge: TextView
@@ -1445,6 +1447,7 @@ class FloatingPetService : Service() {
         view.findViewById<View>(R.id.tab_board).setOnClickListener { openBoard() }
         // Tab "Efek": tombol efek melingkari karakter
         view.findViewById<View>(R.id.tab_effect).setOnClickListener { openEffectMenu() }
+        view.findViewById<View>(R.id.tab_gesture).setOnClickListener { openGesturePanel() }
     }
 
     // =====================================================================
@@ -1496,8 +1499,8 @@ class FloatingPetService : Service() {
                 else -> EffectItem("🔊", getString(R.string.fx_sound), k)
             }
         }
-        // Maksimal 12 tombol: efek karakter + Putar 360° + Lihat 3D
-        return (fx.take(10) + EffectItem("🔄", getString(R.string.fx_spin360), "Spin360") +
+        // Semua efek karakter + Putar 360° + Lihat 3D (lingkaran berhalaman)
+        return (fx + EffectItem("🔄", getString(R.string.fx_spin360), "Spin360") +
             EffectItem("🧊", getString(R.string.fx_view3d), "View3D"))
     }
 
@@ -1542,7 +1545,7 @@ class FloatingPetService : Service() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun openEffectMenu() {
+    private fun openEffectMenu(page: Int = 0) {
         closeChatInput()
         closeEffectMenu()
         floatingView ?: return
@@ -1557,7 +1560,14 @@ class FloatingPetService : Service() {
         val cx = loc[0] + target.width * b[0] + visW / 2f
         val cy = loc[1] + target.height * b[1] + visH / 2f
         val btn = dp(42)
-        val items = effectItems(is3d)
+        // Berhalaman: 7 efek per halaman + tombol "Lainnya" supaya semua gerakan bisa dipilih
+        val all = effectItems(is3d)
+        val per = 7
+        val pages = if (all.size <= per + 1) 1 else (all.size + per - 1) / per
+        effectPage = if (pages == 1) 0 else ((page % pages) + pages) % pages
+        val items = if (pages == 1) all else all.drop(effectPage * per).take(per) +
+            EffectItem(if (effectPage < pages - 1) "⋯" else "↩",
+                getString(if (effectPage < pages - 1) R.string.effect_more else R.string.effect_first) + " ${effectPage + 1}/$pages", "__more")
         var radius = maxOf(visW, visH) / 2f + btn * 0.6f
         var angles: List<Double>? = null
         for (i in 0 until 16) {
@@ -1586,7 +1596,13 @@ class FloatingPetService : Service() {
                     setStroke(dp(2), th.accent)
                 }
                 scaleX = 0.3f; scaleY = 0.3f; alpha = 0f
+                if (item.key == "__more") background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor((th.surface and 0xFFFFFF) or 0xF2000000.toInt())
+                    setStroke(dp(2), 0xFFFF4FD8.toInt(), dp(4).toFloat(), dp(3).toFloat())
+                }
                 setOnClickListener {
+                    if (item.key == "__more") { openEffectMenu(effectPage + 1); return@setOnClickListener }
                     closeEffectMenu()          // tombol langsung hilang
                     runEffect(item.key, is3d)  // lalu karakter bergerak bebas
                 }
@@ -1597,8 +1613,17 @@ class FloatingPetService : Service() {
             })
             bt.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(i * 30L).setDuration(170).start()
         }
+        // Geser kiri/kanan = pindah halaman, ketuk di luar = tutup
+        var downX = 0f
         frame.setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_DOWN) closeEffectMenu()
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> downX = e.rawX
+                MotionEvent.ACTION_UP -> {
+                    val dx = e.rawX - downX
+                    if (pages > 1 && kotlin.math.abs(dx) > dp(40)) openEffectMenu(effectPage + if (dx < 0) 1 else -1)
+                    else closeEffectMenu()
+                }
+            }
             true
         }
         val params = WindowManager.LayoutParams(
@@ -1709,10 +1734,223 @@ class FloatingPetService : Service() {
         }
     }
 
+    // ================= Kirim gerakan ke pasangan =================
+
+    private var gestureView: View? = null
+    private var gestureRoom: String? = null
+    private var gesturePeople = JSONArray()
+    private var gestureMuted = setOf<String>()
+    private var gestureTo = ""
+    private var gestureStatus = ""
+    private var gesturePollAt = 0L
+    private var gesturePlaying = false
+
+    private fun isInteractive() = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
+
+    /** Cek gerakan masuk (paling sering tiap 8 detik). Layar mati -> notifikasi. */
+    private fun checkGestures() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - gesturePollAt < 8000) return
+        gesturePollAt = now
+        Gestures.poll(this) { fresh ->
+            if (floatingView == null) return@poll
+            if (!isInteractive()) fresh.forEach { Gestures.notify(this, it) }
+            playPendingGestures()
+        }
+    }
+
+    /** Putar gerakan yang menunggu satu per satu (jeda 4,5 detik). */
+    private fun playPendingGestures() {
+        if (floatingView == null || gesturePlaying || !isInteractive()) return
+        val item = Gestures.takeNext(this) ?: return
+        val g = Gestures.byKey(item.gesture) ?: return
+        gesturePlaying = true
+        wakeUp(); resetSleepTimer()
+        stopWander()
+        showBubble(getString(R.string.gesture_bubble_fmt, item.from, "${g.emoji} ${g.label}"), 4000L)
+        when {
+            is3dActive() && Yf3d.isChibi(currentAnimal) -> play3dAnimation(g.fx)
+            is3dActive() -> play3dAnimation(if (Yf3d.effects(currentAnimal).contains("Jump")) "Jump" else "Sound")
+            else -> runEffect("hop", false)
+        }
+        mainHandler.postDelayed({ gesturePlaying = false; playPendingGestures() }, 4500)
+    }
+
+    /** Hari spesial (Hari-hari kita): karakter merayakan sekali saat layar menyala. */
+    private fun maybeCelebrate() {
+        if (floatingView == null || !isInteractive() || gesturePlaying) return
+        val what = Moments.takeCelebration(this) ?: return
+        wakeUp(); resetSleepTimer(); stopWander()
+        showBubble(getString(R.string.mom_celebrate_fmt, what), 5000L)
+        when {
+            is3dActive() && Yf3d.isChibi(currentAnimal) -> { play3dAnimation("Dance"); mainHandler.postDelayed({ play3dAnimation("Love") }, 4200) }
+            is3dActive() -> play3dAnimation("Jump")
+            else -> runEffect("sparkle", false)
+        }
+    }
+
+    private fun closeGesturePanel() {
+        val v = gestureView ?: return
+        gestureView = null
+        try { windowManager.removeView(v) } catch (e: Exception) {}
+    }
+
+    /** Panel "Kirim gerakan": pilih room/orang, ketuk gerakan; atur terima/bisukan per orang. */
+    private fun openGesturePanel() {
+        closeChatInput()
+        closeEffectMenu()
+        closeGesturePanel()
+        val pairRooms = rooms.filter { it.members >= 2 }
+        if (gestureRoom == null || pairRooms.none { it.id == gestureRoom }) {
+            gestureRoom = pairRooms.firstOrNull()?.id; gesturePeople = JSONArray(); gestureMuted = emptySet(); gestureTo = ""
+        }
+        val t = YfTheme.current(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor((t.surface and 0xFFFFFF) or 0xF5000000.toInt())
+                setStroke(dp(if (t.neon) 2 else 1), t.accent)
+            }
+            setTag(R.id.yf_theme_skip, true)
+        }
+        val params = WindowManager.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.92f).roundToInt(), WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(24) }
+        panel.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) closeGesturePanel(); false }
+        try { windowManager.addView(panel, params); gestureView = panel } catch (e: Exception) { return }
+        renderGesturePanel()
+        loadGestureRoom()
+    }
+
+    private fun loadGestureRoom() {
+        val id = gestureRoom ?: return
+        RoomClient.fetch(this, id, Long.MAX_VALUE / 2) { json ->
+            if (gestureView == null || id != gestureRoom) return@fetch
+            gesturePeople = json?.optJSONArray("people") ?: JSONArray()
+            renderGesturePanel()
+        }
+        RoomClient.gestureMutes(this, id) { json ->
+            if (gestureView == null || id != gestureRoom) return@gestureMutes
+            val arr = json?.optJSONArray("muted") ?: JSONArray()
+            gestureMuted = (0 until arr.length()).map { arr.optString(it) }.toSet()
+            renderGesturePanel()
+        }
+    }
+
+    private fun renderGesturePanel() {
+        val panel = gestureView as? LinearLayout ?: return
+        val t = YfTheme.current(this)
+        panel.removeAllViews()
+        fun txt(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+            text = s; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD)
+        }
+        fun chip(s: String, on: Boolean, click: () -> Unit) = txt(s, 12f, if (on) t.onAccent else t.text, on).apply {
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); if (on) setColor(t.accent) else { setColor(t.surface2); setStroke(1, t.border) } }
+            setOnClickListener { click() }
+        }
+        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(txt(getString(R.string.gesture_title), 15f, t.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(txt("✕", 18f, t.muted).apply { setPadding(dp(10), 0, dp(4), 0); setOnClickListener { closeGesturePanel() } })
+        panel.addView(head)
+
+        val pairRooms = rooms.filter { it.members >= 2 }
+        if (pairRooms.isEmpty()) {
+            panel.addView(txt(getString(R.string.gesture_no_room), 13f, t.muted).apply { setPadding(0, dp(8), 0, dp(4)) })
+            return
+        }
+        // room & penerima
+        val others = (0 until gesturePeople.length()).mapNotNull { gesturePeople.optJSONObject(it) }
+            .filterNot { it.optBoolean("me") }.map { it.optString("nick") }
+        val chips = LinearLayout(this)
+        pairRooms.forEach { r ->
+            chips.addView(chip("💞 ${r.name}", r.id == gestureRoom) {
+                gestureRoom = r.id; gesturePeople = JSONArray(); gestureMuted = emptySet(); gestureTo = ""; gestureStatus = ""
+                renderGesturePanel(); loadGestureRoom()
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        val room = pairRooms.firstOrNull { it.id == gestureRoom }
+        if (room != null && room.members > 2 && others.isNotEmpty()) {
+            if (gestureTo !in others) gestureTo = others.first()
+            others.forEach { n -> chips.addView(chip("→ $n", n == gestureTo) { gestureTo = n; renderGesturePanel() },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }) }
+        }
+        panel.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val target = if (room != null && room.members > 2) gestureTo else others.firstOrNull().orEmpty()
+        if (target.isNotEmpty()) panel.addView(txt(getString(R.string.gesture_to_fmt, target), 12f, t.muted).apply { setPadding(0, dp(4), 0, 0) })
+
+        // tombol gerakan 4 x 2
+        Gestures.ALL.chunked(4).forEach { rowItems ->
+            val row = LinearLayout(this)
+            rowItems.forEach { g ->
+                row.addView(txt("${g.emoji}\n${g.label}", 10.5f, t.text).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), dp(7), dp(2), dp(7))
+                    background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(t.surface2); setStroke(1, t.border) }
+                    setOnClickListener { sendGesture(g) }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            }
+            panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        }
+        if (gestureStatus.isNotEmpty()) panel.addView(txt(gestureStatus, 12f, t.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) },
+            LinearLayout.LayoutParams(-1, -2))
+
+        // terima / bisukan per orang
+        if (others.isNotEmpty()) {
+            val mrow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            mrow.addView(txt(getString(R.string.gesture_mute_title), 11.5f, t.muted), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+            others.forEach { n ->
+                val muted = n in gestureMuted
+                mrow.addView(chip((if (muted) "🔕 " else "🔔 ") + n, !muted) {
+                    val id = gestureRoom ?: return@chip
+                    RoomClient.gestureMute(this, id, n, !muted) { json ->
+                        if (json?.optBoolean("ok") == true) {
+                            gestureMuted = if (muted) gestureMuted - n else gestureMuted + n
+                            renderGesturePanel()
+                        }
+                    }
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+            }
+            panel.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(mrow) },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+    }
+
+    private fun sendGesture(g: Gestures.G) {
+        val id = gestureRoom ?: return
+        val room = rooms.firstOrNull { it.id == id }
+        val to = if (room != null && room.members > 2) gestureTo else ""
+        // karakter sendiri ikut bergerak
+        when {
+            is3dActive() && Yf3d.isChibi(currentAnimal) -> play3dAnimation(if (g.fx == "Sleep") "Wave" else g.fx)
+            is3dActive() -> play3dAnimation("Jump")
+            else -> runEffect("hop", false)
+        }
+        RoomClient.gestureSend(this, id, to, g.key) { json ->
+            gestureStatus = when {
+                json?.optBoolean("ok") == true -> getString(R.string.gesture_sent_fmt, "${g.emoji} ${g.label}")
+                json?.optString("error") == "too_fast" -> getString(R.string.gesture_err_fast)
+                json?.optString("error") == "limit" -> getString(R.string.gesture_err_limit)
+                json?.optString("error") == "no_target" -> getString(R.string.gesture_err_target)
+                json?.optString("error") == "not_member" || json?.optString("error") == "room_gone" -> { handleRoomGone(id); getString(R.string.gesture_err_target) }
+                else -> getString(R.string.gesture_err)
+            }
+            renderGesturePanel()
+        }
+    }
+
     private val roomPollRunnable = object : Runnable {
         override fun run() {
             pollRoomList()
             if (isRoomOpen(openRoomId)) fetchOpenRoom()
+            checkGestures()
+            Moments.checkReminders(this@FloatingPetService)
+            maybeCelebrate()
             updateGifAnimation()
             // Lebih sering saat jendela room terbuka, makin jarang saat tidur / layar mati / hemat daya
             mainHandler.postDelayed(this, pollDelay())
@@ -2970,6 +3208,7 @@ class FloatingPetService : Service() {
         mainHandler.removeCallbacks(roomPollRunnable)
         if (on) {
             mainHandler.post(roomPollRunnable)
+            mainHandler.postDelayed({ playPendingGestures(); maybeCelebrate() }, 1200)
             scheduleWander()
         } else {
             stopWander()
@@ -3166,6 +3405,7 @@ class FloatingPetService : Service() {
 
     override fun onDestroy() {
         closeEffectMenu()
+        closeGesturePanel()
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) {}
