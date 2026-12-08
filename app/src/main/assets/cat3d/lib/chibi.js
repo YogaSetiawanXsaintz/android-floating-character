@@ -78,6 +78,7 @@
 
   function build(kind) {
     var nabila = kind === 'nabila';
+    var maruko = kind === 'maruko';
     var root = new T.Group();
     var body = new T.Group(); root.add(body);
     function mesh(g, m, x, y, z, p) { var o = new T.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; (p || body).add(o); return o; }
@@ -86,8 +87,8 @@
     var eyeM = M(0x1E1418, 0.2), white = new T.MeshBasicMaterial({ color: 0xffffff });
     var blushM = new T.MeshBasicMaterial({ color: 0xFF8FB0, transparent: true, opacity: 0.5 });
     var lipM = M(nabila ? 0xD9466F : 0xC2446E, 0.35);
-    var top = M(nabila ? 0xA9ADB5 : 0x7EDBC4, 0.8), topDark = M(nabila ? 0x8C9098 : 0x5FBFA8, 0.8);
-    var pants = M(0x2E3448, 0.8), sock = M(0xffffff, 0.8), shoe = M(0xFFF3F8, 0.4), sole = M(0xFF6FB5, 0.5);
+    var top = M(maruko ? 0xD9363E : nabila ? 0xA9ADB5 : 0x7EDBC4, 0.8), topDark = M(maruko ? 0xA9212A : nabila ? 0x8C9098 : 0x5FBFA8, 0.8);
+    var pants = M(maruko ? 0xF2C94C : 0x2E3448, 0.8), sock = M(0xffffff, 0.8), shoe = M(0xFFF3F8, 0.4), sole = M(0xFF6FB5, 0.5);
     var bag = M(0xA98BFF, 0.5), bagDark = M(0x8A6BE8, 0.5), pink = M(0xFF5FA8, 0.4);
 
     // ---------- kaki ----------
@@ -110,7 +111,7 @@
     var inner = mesh(new T.BoxGeometry(0.12, 0.5, 0.02), M(0xFFFFFF, 0.7), 0, 0.28, 0.312, torso); inner.rotation.x = -0.16; inner.visible = false;
     var collar = mesh(new T.TorusGeometry(0.26, 0.04, 8, 24), topDark, 0, 0.56, 0, torso); collar.rotation.x = Math.PI / 2; collar.visible = false;
     var hoodBack = mesh(new T.SphereGeometry(0.2, 16, 12), topDark, 0, 0.6, -0.2, torso); hoodBack.scale.set(1.4, 0.7, 0.7);
-    if (!nabila) [-1, 1].forEach(function (s) { var e = mesh(new T.ConeGeometry(0.06, 0.12, 10), topDark, 0.15 * s, 0.72, -0.24, torso); e.rotation.z = -0.4 * s; });
+    if (!nabila && !maruko) [-1, 1].forEach(function (s) { var e = mesh(new T.ConeGeometry(0.06, 0.12, 10), topDark, 0.15 * s, 0.72, -0.24, torso); e.rotation.z = -0.4 * s; });
 
     // ---------- lengan ----------
     var arms = {};
@@ -183,13 +184,18 @@
 
     var buns = {}, side = {}, hijabM = null, beanie = null, glasses = null, hijabPattern = null, maskG = null, brooch = null, longHijab = function () {};
     if (!nabila) {
-      var hair = M(0x9A6240, 0.42);
+      var hair = M(maruko ? 0x17151A : 0x9A6240, 0.42);
       var cap = mesh(new T.SphereGeometry(0.445, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.62), hair, 0, 0.02, -0.02, head); cap.rotation.x = -0.35;
-      var backH = mesh(new T.SphereGeometry(0.43, 24, 18), hair, 0, -0.06, -0.09, head); backH.scale.set(1.02, 0.95, 0.88);
+      var backH = mesh(new T.SphereGeometry(0.43, 24, 18), hair, 0, -0.06, -0.09, head); backH.scale.set(maruko ? 1.12 : 1.02, maruko ? 0.82 : 0.95, 0.88);
       [[-0.12, 0.27, 0.34, 0.55, 1.6], [0.12, 0.33, 0.33, 0.35, 1.1], [0.3, 0.2, 0.25, 0.9, 0.8]].forEach(function (b) {
         var f = mesh(new T.SphereGeometry(0.15, 16, 12), hair, b[0], b[1], b[2], head); f.scale.set(b[4], 0.5, 0.5); f.rotation.z = b[3];
       });
-      [-1, 1].forEach(function (s) {
+      if (maruko) {
+        // Rambut bob hitam pendek dengan poni membulat khas gaya chibi.
+        var bob = mesh(new T.SphereGeometry(0.45, 28, 20), hair, 0, -0.12, -0.02, head); bob.scale.set(1.12, 0.9, 0.95);
+        var fringe = mesh(new T.SphereGeometry(0.34, 24, 16), hair, 0, 0.2, 0.28, head); fringe.scale.set(1.18, 0.5, 0.5);
+        [-1, 1].forEach(function (s) { var lock = mesh(new T.SphereGeometry(0.12, 14, 10), hair, 0.38 * s, -0.2, 0.18, head); lock.scale.set(0.7, 1.7, 0.7); });
+      } else [-1, 1].forEach(function (s) {
         var l = mesh(new T.SphereGeometry(0.1, 14, 10), hair, 0.38 * s, -0.38, -0.05, head); l.scale.set(0.75, 2.9, 0.9); l.rotation.z = 0.12 * s; side[s] = l;
         var l2 = mesh(new T.SphereGeometry(0.075, 12, 10), hair, 0.36 * s, -0.66, -0.02, head); l2.scale.set(0.8, 1.2, 0.9);
         var g = new T.Group(); g.position.set(0.27 * s, 0.33, -0.05); head.add(g); buns[s] = g;
@@ -241,7 +247,7 @@
     }
 
     // ---------- model baju Nabila ----------
-    var OUTFITS = nabila ? [
+    var OUTFITS = maruko ? [{ name: 'Seragam merah & rok kuning' }] : nabila ? [
       { name: 'Hoodie abu', hijab: 0xEFE6DA, top: 0xA9ADB5, dark: 0x8C9098, pants: 0x2E3448, zip: true },
       { name: 'Gamis lavender', hijab: 0xE9E0FA, top: 0xB7A6E6, dark: 0x9C88D6, skirt: true, long: true },
       { name: 'Jaket denim + rok', hijab: 0xF4E3DA, top: 0x6E93C7, dark: 0x557AAE, skirt: true, skirtCol: 0xEDE3CF, pleat: true, collar: true, beanie: true, flowerHijab: true },
@@ -283,6 +289,7 @@
     var masked = false;
     function setMask(on) { masked = !!on && !!maskG; if (maskG) maskG.visible = masked; }
     setOutfit(0);
+    if (maruko) { pack.visible = false; straps.visible = false; skirt.visible = true; skirt.material = M(0xF2C94C, 0.8); skirt.scale.set(1, 0.9, 1); skirt.position.y = -0.2; hoodBack.visible = false; }
 
     // ---------- efek ----------
     var fxSprites = [];
@@ -376,7 +383,7 @@
       var bl = sleeping || (t > blinkAt && t < blinkAt + 0.13); if (t > blinkAt + 0.13) blinkAt = t + 2 + Math.random() * 3;
       [-1, 1].forEach(function (s) { eyes[s].scale.y = bl ? 0.12 : 1.15; eyes['h' + s].visible = !bl; eyes['k' + s].visible = !bl; });
       // rambut, gantungan tas
-      if (!nabila) [-1, 1].forEach(function (s) { buns[s].rotation.z = Math.sin(t * 3 + s) * 0.06; side[s].rotation.z = 0.12 * s + Math.sin(t * 2.6 + s) * 0.08; });
+      if (!nabila && !maruko) [-1, 1].forEach(function (s) { buns[s].rotation.z = Math.sin(t * 3 + s) * 0.06; side[s].rotation.z = 0.12 * s + Math.sin(t * 2.6 + s) * 0.08; });
       charm.rotation.z = Math.sin(t * 3.4) * 0.35 + (act === 'walk' || act === 'run' || act === 'dance' ? Math.sin(t * 7) * 0.4 : 0);
       // efek melayang
       for (var j = fxSprites.length - 1; j >= 0; j--) {
