@@ -23,6 +23,13 @@ object Gifts {
 
     val ALL = listOf(
         Gift(
+            id = "maruko_nabila",
+            hash = "89285c9fe0355c2969afbc761c341ace9817d1e4ba5f6a356c69767ff1f48469",
+            animals = listOf("maruko"),
+            title = "Maruko-chan",
+            letter = "Maruko hadir sebagai teman baru! 🌸"
+        ),
+        Gift(
             id = "love1",
             hash = "8d7af2b2a1412c64471afed13c42ac21bf735544b19acca93181870193be635d",
             animals = listOf("nabila", "nala"),
