@@ -90,6 +90,7 @@
     var top = M(maruko ? 0xD9363E : nabila ? 0xA9ADB5 : 0x7EDBC4, 0.8), topDark = M(maruko ? 0xA9212A : nabila ? 0x8C9098 : 0x5FBFA8, 0.8);
     var pants = M(maruko ? 0xF2C94C : 0x2E3448, 0.8), sock = M(0xffffff, 0.8), shoe = M(0xFFF3F8, 0.4), sole = M(0xFF6FB5, 0.5);
     var bag = M(0xA98BFF, 0.5), bagDark = M(0x8A6BE8, 0.5), pink = M(0xFF5FA8, 0.4);
+    if (maruko) { shoe.color.setHex(0xC92735); sole.color.setHex(0x8F1722); }
 
     // ---------- kaki ----------
     var legs = {}, legSkin = [];
@@ -195,6 +196,16 @@
         var bob = mesh(new T.SphereGeometry(0.45, 28, 20), hair, 0, -0.12, -0.02, head); bob.scale.set(1.12, 0.9, 0.95);
         var fringe = mesh(new T.SphereGeometry(0.34, 24, 16), hair, 0, 0.2, 0.28, head); fringe.scale.set(1.18, 0.5, 0.5);
         [-1, 1].forEach(function (s) { var lock = mesh(new T.SphereGeometry(0.12, 14, 10), hair, 0.38 * s, -0.2, 0.18, head); lock.scale.set(0.7, 1.7, 0.7); });
+        // Detail wajah dan potongan rambut bob untuk karakter Maruko.
+        [-1, 1].forEach(function (s) {
+          var brow = mesh(new T.SphereGeometry(0.055, 12, 8), hair, 0.15 * s, 0.105, 0.36, head);
+          brow.rotation.z = -0.12 * s;
+          brow.scale.set(1.7, 0.42, 0.45);
+          var ear = mesh(new T.SphereGeometry(0.075, 14, 10), skin, 0.405 * s, -0.06, 0.02, head);
+          ear.scale.set(0.55, 0.8, 0.55);
+        });
+        var nose = mesh(new T.SphereGeometry(0.026, 12, 10), M(0xE9A98F, 0.65), 0, -0.075, 0.405, head);
+        nose.scale.set(0.8, 0.65, 0.55);
       } else [-1, 1].forEach(function (s) {
         var l = mesh(new T.SphereGeometry(0.1, 14, 10), hair, 0.38 * s, -0.38, -0.05, head); l.scale.set(0.75, 2.9, 0.9); l.rotation.z = 0.12 * s; side[s] = l;
         var l2 = mesh(new T.SphereGeometry(0.075, 12, 10), hair, 0.36 * s, -0.66, -0.02, head); l2.scale.set(0.8, 1.2, 0.9);
@@ -289,7 +300,25 @@
     var masked = false;
     function setMask(on) { masked = !!on && !!maskG; if (maskG) maskG.visible = masked; }
     setOutfit(0);
-    if (maruko) { pack.visible = false; straps.visible = false; skirt.visible = true; skirt.material = M(0xF2C94C, 0.8); skirt.scale.set(1, 0.9, 1); skirt.position.y = -0.2; hoodBack.visible = false; }
+    if (maruko) {
+      pack.visible = false; straps.visible = false; skirt.visible = true;
+      skirt.material = M(0xF2C94C, 0.8); skirt.material.side = T.DoubleSide;
+      skirt.scale.set(1, 0.9, 1); skirt.position.y = -0.2; hoodBack.visible = false;
+      // Kerah putih dan garis lipit rok memberi siluet seragam sekolah yang lebih terbaca.
+      collar.material = M(0xFFF8E8, 0.7); collar.visible = true;
+      collar.scale.set(0.72, 0.72, 0.72); collar.position.y = 0.53; collar.position.z = 0.015;
+      var pleatMat = M(0xD7A92F, 0.85);
+      for (var pi = -2; pi <= 2; pi++) {
+        var pleat = mesh(new T.BoxGeometry(0.012, 0.27, 0.012), pleatMat,
+          pi * 0.105, -0.24, 0.365, torso);
+        pleat.rotation.z = pi * 0.035;
+      }
+      // Kancing kecil pada bagian depan blus merah.
+      var buttonMat = M(0xFFF3D7, 0.4);
+      [-0.08, 0.04, 0.16].forEach(function (by) {
+        mesh(new T.SphereGeometry(0.018, 10, 8), buttonMat, 0, by, 0.294, torso);
+      });
+    }
 
     // ---------- efek ----------
     var fxSprites = [];
