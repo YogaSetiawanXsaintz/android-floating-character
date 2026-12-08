@@ -198,8 +198,9 @@
         [-1, 1].forEach(function (s) { var lock = mesh(new T.SphereGeometry(0.12, 14, 10), hair, 0.38 * s, -0.2, 0.18, head); lock.scale.set(0.7, 1.7, 0.7); });
         // Detail wajah dan potongan rambut bob untuk karakter Maruko.
         [-1, 1].forEach(function (s) {
-          var brow = mesh(new T.CapsuleGeometry(0.018, 0.09, 4, 8), hair, 0.15 * s, 0.105, 0.36, head);
+          var brow = mesh(new T.SphereGeometry(0.055, 12, 8), hair, 0.15 * s, 0.105, 0.36, head);
           brow.rotation.z = -0.12 * s;
+          brow.scale.set(1.7, 0.42, 0.45);
           var ear = mesh(new T.SphereGeometry(0.075, 14, 10), skin, 0.405 * s, -0.06, 0.02, head);
           ear.scale.set(0.55, 0.8, 0.55);
         });
