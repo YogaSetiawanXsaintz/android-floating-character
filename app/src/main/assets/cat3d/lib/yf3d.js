@@ -38,6 +38,13 @@ var YF3D = (function () {
   };
   var NEW = ['shiba', 'husky', 'wolf', 'sheep', 'bull', 'zebra', 'deer'];
   var ORDER = ['robot', 'nabila', 'nala', 'cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
+  // Karakter dari gift online (diunduh aplikasi ke HP, dilayani lewat /yf-local/gift/...)
+  try {
+    (window.YF_ONLINE || []).slice().reverse().forEach(function (c) {
+      if (!c || !c.id || ANIMALS[c.id]) return;
+      c.secret = true; c.online = true; c.yaw = +c.yaw || 0; ANIMALS[c.id] = c; ORDER.unshift(c.id);
+    });
+  } catch (e) {}
   /** Gaya karakter: normal, lucu (kepala besar, warna lembut, hati), ganas (gelap, kemerahan, siaga). */
   var STYLES = { normal: 'Normal', lucu: 'Lucu', ganas: 'Ganas' };
   var LABELS = { Idle: 'Diam', Walk: 'Jalan', Trot: 'Lari kecil', Run: 'Lari', Sit: 'Duduk', Meow: 'Meong',
@@ -45,6 +52,7 @@ var YF3D = (function () {
                  Wave: 'Melambai', Dance: 'Menari', Selfie: 'Selfie', Clap: 'Tepuk tangan', Shy: 'Malu', Hug: 'Peluk',
                  Sleep: 'Tidur', Love: 'Kirim cinta', Thumb: '👍 Jempol', Pout: '😗 Cemberut', Rose: '🌹 Kasih mawar',
                  Nod: '🙂 Mengangguk', Salute: '🫡 Hormat', Shock: '😲 Kaget', Sad: '😢 Sedih', Fly: '🚀 Terbang', Robo: '🤖 Joget robot' };
+  LABELS.Dance = LABELS.Dance || 'Menari';
   /** Nama aksi mesin chibi untuk tiap efek + lama aksi (detik, lalu kembali Diam). */
   var CHIBI_ACT = { Idle: 'idle', Walk: 'walk', Trot: 'walk', Run: 'run', Jump: 'jump', Wave: 'wave', Dance: 'dance',
                     Selfie: 'selfie', Clap: 'clap', Shy: 'shy', Hug: 'hug', Sleep: 'sleep', Love: 'love', Thumb: 'thumb',
@@ -119,7 +127,7 @@ var YF3D = (function () {
     var scene = new THREE.Scene();
     if (opts.background != null) scene.background = new THREE.Color(opts.background);
     var camera = new THREE.PerspectiveCamera(32, W() / H(), 0.01, 200);
-    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: opts.background == null });
+    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: opts.background == null, preserveDrawingBuffer: !!opts.preserve });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.orbit ? 2 : 1.5));
     renderer.setSize(W(), H());
     if (opts.background == null) renderer.setClearColor(0x000000, 0);
@@ -263,14 +271,15 @@ var YF3D = (function () {
       renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;
       hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x606070); hemi.intensity = 1.05;
       key.intensity = 0.5; fill.intensity = 0.2;
-      var texLoader = new THREE.TextureLoader();
-      texLoader.load(info.tex, function (tex) {
-        tex.flipY = false;
+      var loadModel = function (tex) {
         new THREE.GLTFLoader().load(info.url, function (gltf) {
           chibi = window.YFParted.build(gltf.scene, tex, info.preset);
           onModel(chibi.group, null);
-        }, undefined, function (e) { if (opts.onError) opts.onError(e); });
-      }, undefined, function (e) { if (opts.onError) opts.onError(e); });
+        }, undefined, function (e) { if (opts.onError) opts.onError('Model gagal dimuat.'); });
+      };
+      if (info.tex) new THREE.TextureLoader().load(info.tex, function (tex) { tex.flipY = false; loadModel(tex); },
+        undefined, function () { loadModel(null); });
+      else loadModel(null);
     } else if (info.builtin === 'chibi') {
       setTimeout(function () {
         // Karakter chibi memakai lampu lembut tanpa tone mapping (warna pastel tidak pudar)
@@ -282,12 +291,19 @@ var YF3D = (function () {
         if (opts.mask === true || opts.mask === 'true') chibi.setMask(true);
         onModel(chibi.group, null);
       }, 0);
-    } else new THREE.GLTFLoader().load(info.url, function (gltf) { onModel(gltf.scene, gltf.animations); }, function (xhr) {
+    } else {
+      if (info.soft) { // model VNXY (warna sudah jadi): lampu lembut tanpa tone mapping
+        renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;
+        hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x606070); hemi.intensity = 1.05;
+        key.intensity = 0.5; fill.intensity = 0.2;
+      }
+      new THREE.GLTFLoader().load(info.url, function (gltf) { onModel(gltf.scene, gltf.animations); }, function (xhr) {
       if (opts.onProgress && xhr.total > 0) opts.onProgress(Math.round(xhr.loaded / xhr.total * 100));
     }, function (err) {
       if (window.console) console.error('Model 3D gagal dimuat', err);
       if (opts.onError) opts.onError('Model gagal dimuat. Periksa koneksi lalu coba lagi.');
     });
+    }
 
     var clock = new THREE.Clock(), t = 0, alive = true;
     function frame() {
@@ -369,6 +385,10 @@ var YF3D = (function () {
         if (spd) { // jalan bergoyang khas bebek
           hop.rotation.z = Math.sin(t * spd) * 0.16;
           hop.position.y += Math.abs(Math.sin(t * spd)) * h * 0.04;
+        } else if (state.fx === 'Dance') { // goyang ke kiri-kanan sambil memantul
+          var dz = Math.sin(t * 6);
+          hop.rotation.z = dz * 0.14; hop.rotation.y = Math.sin(t * 3) * 0.35;
+          hop.position.y += Math.abs(dz) * h * 0.05;
         } else {
           hop.scale.y = 1 + Math.sin(t * 2.2) * 0.02; // bernapas
           hop.rotation.x = state.fx === 'Sound' ? -Math.abs(Math.sin(t * 18)) * 0.12 : 0;

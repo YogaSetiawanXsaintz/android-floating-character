@@ -49,6 +49,7 @@ class GiftActivity : AppCompatActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var wrongCount = 0
     private var lockedUntil = 0L
+    private var busy = false
 
     private fun dp(v: Number) = (v.toFloat() * resources.displayMetrics.density).roundToInt()
 
@@ -144,7 +145,7 @@ class GiftActivity : AppCompatActivity() {
 
     private fun refreshLists() {
         val got = Gifts.unlockedGifts(this)
-        counter.text = getString(R.string.gift_counter_fmt, got.size, Gifts.ALL.size)
+        counter.text = getString(R.string.gift_counter_fmt, got.size)
         opened.removeAllViews()
         if (got.isEmpty()) return
         opened.addView(tv(getString(R.string.gift_opened_title), 13f, t.muted))
@@ -166,7 +167,7 @@ class GiftActivity : AppCompatActivity() {
             Yf3d.thumbPath(this, id, "normal")?.let { Glide.with(this).load(android.net.Uri.parse(it)).into(img) }
             r.addView(img, LinearLayout.LayoutParams(dp(56), dp(56)))
             val nm = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            nm.addView(tv(Yf3d.name(id) + " 3D", 14f, t.text, true))
+            nm.addView(tv(Yf3d.name(this, id) + " 3D", 14f, t.text, true))
             nm.addView(tv(getString(R.string.gift_in_menu), 11.5f, t.muted))
             r.addView(nm, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
             r.addView(tv(getString(R.string.gift_use), 13f, t.onAccent, true).apply {
@@ -187,14 +188,28 @@ class GiftActivity : AppCompatActivity() {
         if (code.isBlank()) { error(getString(R.string.gift_empty)); return }
         val now = SystemClock.elapsedRealtime()
         if (now < lockedUntil) { error(getString(R.string.gift_wait_fmt, ((lockedUntil - now) / 1000 + 1).toInt())); return }
-        when (val r = Gifts.redeem(this, code)) {
-            is Gifts.Result.Wrong -> {
-                wrongCount++
-                if (wrongCount >= 3) { wrongCount = 0; lockedUntil = now + 30_000 }
-                error(getString(R.string.gift_wrong))
+        if (busy) return
+        busy = true
+        msg.setTextColor(t.muted); msg.text = getString(R.string.gift_checking)
+        Gifts.redeem(this, code) { r ->
+            busy = false
+            if (isFinishing || isDestroyed) return@redeem
+            when (r) {
+                is Gifts.Result.Wrong -> {
+                    wrongCount++
+                    if (wrongCount >= 3) { wrongCount = 0; lockedUntil = SystemClock.elapsedRealtime() + 30_000 }
+                    error(getString(R.string.gift_wrong))
+                }
+                is Gifts.Result.Problem -> error(getString(when (r.reason) {
+                    "too_many_tries", "busy" -> R.string.gift_err_limit
+                    "expired" -> R.string.gift_err_expired
+                    "full" -> R.string.gift_err_full
+                    "download" -> R.string.gift_err_download
+                    else -> R.string.gift_err_network
+                }))
+                is Gifts.Result.Already -> { hideKeyboard(); playOpen(r.gift, false) }
+                is Gifts.Result.Opened -> { hideKeyboard(); playOpen(r.gift, true) }
             }
-            is Gifts.Result.Already -> { hideKeyboard(); playOpen(r.gift, false) }
-            is Gifts.Result.Opened -> { hideKeyboard(); playOpen(r.gift, true) }
         }
     }
 

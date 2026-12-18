@@ -174,6 +174,12 @@ class HomeActivity : AppCompatActivity() {
         showLastCrashIfAny()
         askVibrationOnce()
         updateChecker.onResume() // lanjut pasang update setelah izin diberikan
+        // Gift online yang sudah dibuka: unduh versi baru bila pembuat memperbaruinya
+        Gifts.sync(this) {
+            refreshUi(); loadPreview()
+            if (FloatingPetService.isRunning) startService(Intent(this, FloatingPetService::class.java)
+                .setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
+        }
     }
 
     /**
@@ -222,7 +228,7 @@ class HomeActivity : AppCompatActivity() {
         val tg = Moments.together(Moments.cached(this).since)
         findViewById<TextView>(R.id.tv_moments_sub).text = if (tg != null) getString(R.string.mom_sub_fmt, tg[0]) else ""
         findViewById<TextView>(R.id.tv_gift_sub).text =
-            getString(R.string.menu_gift_sub_fmt, Gifts.unlockedGifts(this).size, Gifts.ALL.size)
+            getString(R.string.menu_gift_sub_fmt, Gifts.unlockedGifts(this).size)
     }
 
     private fun setSwitch(on: Boolean) {
@@ -270,7 +276,7 @@ class HomeActivity : AppCompatActivity() {
             val thumb = Yf3d.thumbPath(this, animal, style)
             if (thumb != null) Glide.with(this).load(Uri.parse(thumb)).into(imgPreview)
             else Glide.with(this).load(R.drawable.pet).into(imgPreview)
-            tvCharName.text = getString(R.string.menu_char_3d_fmt, Yf3d.name(animal))
+            tvCharName.text = getString(R.string.menu_char_3d_fmt, Yf3d.name(this, animal))
             tvCharStyle.visibility = android.view.View.VISIBLE
             tvCharStyle.text = Yf3d.styleName(style)
             val (bg, fg) = when (style) {

@@ -25,11 +25,16 @@ object Yf3d {
     const val KEY_OUTFIT = "chibi_outfit"
     const val KEY_MASK = "chibi_mask"
 
-    fun isChibi(id: String) = id in SECRET
-    fun isAvailable(ctx: Context, id: String) = id !in SECRET || id in Gifts.unlockedAnimals(ctx)
+    /** Karakter dengan gerakan sendiri (chibi / model dipotong), tanpa gaya Lucu/Ganas. */
+    fun isChibi(ctx: Context, id: String) = id in SECRET || Gifts.onlineChar(ctx, id)?.engine == "parted"
+    fun isOnline(id: String) = id.startsWith("g_")
+    fun isAvailable(ctx: Context, id: String) =
+        if (isOnline(id)) Gifts.onlineChar(ctx, id) != null else id !in SECRET || id in Gifts.unlockedAnimals(ctx)
 
     fun styleName(st: String): String = when (st) { "lucu" -> "Lucu"; "ganas" -> "Ganas"; else -> "Normal" }
     fun normalizeStyle(st: String?): String = if (st != null && st in STYLES) st else "normal"
+
+    fun name(ctx: Context, id: String): String = Gifts.onlineChar(ctx, id)?.name ?: name(id)
 
     fun name(id: String): String = when (id) {
         "pug" -> "Anjing Pug"
@@ -51,6 +56,8 @@ object Yf3d {
         "robot" -> "Robot V1"
         else -> "Kucing"
     }
+
+    fun sound(ctx: Context, id: String): String = Gifts.onlineChar(ctx, id)?.sound ?: sound(id)
 
     fun sound(id: String): String = when (id) {
         "pug" -> "Guk guk!"
@@ -74,6 +81,9 @@ object Yf3d {
     }
 
     /** Efek animasi yang dimiliki tiap hewan (sama dengan daftar fx di yf3d.js). */
+    fun effects(ctx: Context, id: String): List<String> =
+        Gifts.onlineChar(ctx, id)?.fx?.filter { it != "Idle" } ?: effects(id)
+
     fun effects(id: String): List<String> = when (id) {
         "cat" -> listOf("Idle", "Walk", "Trot", "Run", "Sit", "Meow")
         "fox", "husky", "shiba", "deer" -> listOf("Idle", "Look", "Walk", "Run", "Jump", "Eat")
@@ -87,7 +97,8 @@ object Yf3d {
         else -> listOf("Idle", "Walk", "Run", "Jump", "Sound")
     }
 
-    fun normalize(id: String?): String = if (id != null && id in ORDER) id else "cat"
+    fun normalize(id: String?): String =
+        if (id != null && (id in ORDER || Regex("^g_[a-z0-9]{4,16}$").matches(id))) id else "cat"
 
     fun html(ctx: Context, file: String, animal: String, style: String = "normal"): String {
         val p = ctx.getSharedPreferences(FloatingPetService.PREFS_NAME, Context.MODE_PRIVATE)
@@ -99,6 +110,7 @@ object Yf3d {
             .replace("__OUTFIT__", p.getInt(KEY_OUTFIT, 0).toString())
             .replace("__MASK__", p.getBoolean(KEY_MASK, false).toString())
             .replace("__UNLOCKED__", unlocked)
+            .replace("__ONLINE__", Gifts.onlineJs(ctx))
         if (file == "index.html") {
             // Halaman preview ikut tema warna aplikasi
             val t = YfTheme.current(ctx)
@@ -117,7 +129,11 @@ object Yf3d {
 
     /** Gambar kecil hewan untuk menu utama (assets/cat3d/thumbs/<id>_<gaya>.png), null = tidak ada. */
     fun thumbPath(ctx: Context, id: String, style: String): String? {
-        val path = "cat3d/thumbs/${normalize(id)}_${if (isChibi(id)) "normal" else normalizeStyle(style)}.png"
+        Gifts.onlineChar(ctx, id)?.let { c ->
+            val f = java.io.File(Gifts.charDir(ctx, c.key), "thumb.png")
+            return if (c.hasThumb && f.exists()) android.net.Uri.fromFile(f).toString() else null
+        }
+        val path = "cat3d/thumbs/${normalize(id)}_${if (isChibi(ctx, id)) "normal" else normalizeStyle(style)}.png"
         return try { ctx.assets.open(path).close(); "file:///android_asset/$path" } catch (e: Exception) { null }
     }
 
@@ -130,7 +146,10 @@ object Yf3d {
             val rel = path.removePrefix(LOCAL_PREFIX)
             if (rel.contains("..")) return null
             return try {
-                val stream = ctx.assets.open("cat3d/$rel")
+                // Karakter gift online: /yf-local/gift/<key>/<file> dari penyimpanan aplikasi
+                val gm = Regex("^gift/([a-z0-9]{4,16})/(model\\.glb|tex\\.(jpg|png|webp))$").matchEntire(rel)
+                val stream = if (gm != null) java.io.File(Gifts.charDir(ctx, gm.groupValues[1]), gm.groupValues[2]).inputStream()
+                    else ctx.assets.open("cat3d/$rel")
                 val mime = when {
                     rel.endsWith(".js") -> "application/javascript"
                     rel.endsWith(".glb") -> "model/gltf-binary"
@@ -138,6 +157,7 @@ object Yf3d {
                     rel.endsWith(".html") -> "text/html"
                     rel.endsWith(".png") -> "image/png"
                     rel.endsWith(".jpg") || rel.endsWith(".jpeg") -> "image/jpeg"
+                    rel.endsWith(".webp") -> "image/webp"
                     else -> "application/octet-stream"
                 }
                 WebResourceResponse(mime, if (mime.startsWith("application/j") || mime == "text/html") "UTF-8" else null,
