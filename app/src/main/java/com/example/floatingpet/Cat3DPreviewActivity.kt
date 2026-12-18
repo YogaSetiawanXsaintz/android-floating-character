@@ -63,7 +63,14 @@ class Cat3DPreviewActivity : AppCompatActivity() {
             settings.allowContentAccess = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             webChromeClient = WebChromeClient()
-            webViewClient = Yf3d.client(this@Cat3DPreviewActivity)
+            webViewClient = Yf3d.client(this@Cat3DPreviewActivity) { dead ->
+                // model terlalu berat untuk HP ini: tutup pratinjau, jangan sampai aplikasi ikut mati
+                (dead.parent as? android.view.ViewGroup)?.removeView(dead)
+                try { dead.destroy() } catch (e: Exception) {}
+                preview = null
+                android.widget.Toast.makeText(this@Cat3DPreviewActivity, R.string.render_gone_preview, android.widget.Toast.LENGTH_LONG).show()
+                finish()
+            }
             addJavascriptInterface(object {
                 @JavascriptInterface fun onAnimal(id: String) { selected = Yf3d.normalize(id) }
                 @JavascriptInterface fun onStyle(st: String) { style = Yf3d.normalizeStyle(st) }
