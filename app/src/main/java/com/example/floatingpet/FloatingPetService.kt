@@ -1503,6 +1503,14 @@ class FloatingPetService : Service() {
                 "Sad" -> EffectItem("😢", getString(R.string.fx_sad), k)
                 "Fly" -> EffectItem("🚀", getString(R.string.fx_fly), k)
                 "Robo" -> EffectItem("🤖", getString(R.string.fx_robo), k)
+                "Spin" -> EffectItem("🌀", getString(R.string.fx_twirl), k)
+                "Bow" -> EffectItem("🙇", getString(R.string.fx_bow), k)
+                "Cheer" -> EffectItem("🙌", getString(R.string.fx_cheer), k)
+                "Think" -> EffectItem("🤔", getString(R.string.fx_think), k)
+                "Laugh" -> EffectItem("😂", getString(R.string.fx_laugh), k)
+                "Kiss" -> EffectItem("😘", getString(R.string.fx_kiss), k)
+                "Angry" -> EffectItem("😤", getString(R.string.fx_angry), k)
+                "Star" -> EffectItem("✨", getString(R.string.fx_star), k)
                 else -> EffectItem("🔊", getString(R.string.fx_sound), k)
             }
         }

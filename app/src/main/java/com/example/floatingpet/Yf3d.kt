@@ -93,7 +93,7 @@ object Yf3d {
         // Lingkaran efek karakter chibi (berhalaman, semua gerakan)
         "nala" -> listOf("Wave", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
         "nabila" -> listOf("Wave", "Thumb", "Pout", "Rose", "Look", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
-        "robot" -> listOf("Wave", "Nod", "Dance", "Robo", "Clap", "Salute", "Love", "Fly", "Shock", "Sad", "Sleep", "Jump", "Walk")
+        "robot" -> listOf("Wave", "Nod", "Dance", "Robo", "Cheer", "Spin", "Kiss", "Laugh", "Think", "Bow", "Clap", "Salute", "Love", "Star", "Fly", "Shock", "Sad", "Angry", "Sleep", "Jump", "Walk")
         else -> listOf("Idle", "Walk", "Run", "Jump", "Sound")
     }
 
