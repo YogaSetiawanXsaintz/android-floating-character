@@ -48,7 +48,7 @@ class Cat3DPreviewActivity : AppCompatActivity() {
                 startService(Intent(this, FloatingPetService::class.java)
                     .setAction(FloatingPetService.ACTION_RELOAD_IMAGE))
             }
-            val label = if (Yf3d.isChibi(animal)) Yf3d.name(animal) else "${Yf3d.name(animal)} (${Yf3d.styleName(st)})"
+            val label = if (Yf3d.isChibi(this, animal)) Yf3d.name(this, animal) else "${Yf3d.name(this, animal)} (${Yf3d.styleName(st)})"
             Toast.makeText(this, "$label sekarang menjadi karakter aktif.", Toast.LENGTH_LONG).show()
             finish()
         }

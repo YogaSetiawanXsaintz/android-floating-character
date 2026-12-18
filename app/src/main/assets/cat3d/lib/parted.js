@@ -28,6 +28,29 @@
     }
   };
 
+  /**
+   * Preset dari data (gift online): { headBottom, legTop, arm:{top,mid,bot,l1,l2,r1,r2}, joints?, eyes?, chest?, antenna?, feet? }
+   * Bagian yang tidak diisi dihitung otomatis dari batas potongan.
+   */
+  function fromData(d) {
+    d = d || {};
+    var hb = +d.headBottom || 0.33, lt = +d.legTop || 0.62, a = d.arm || {};
+    var A = { top: +a.top || hb + 0.03, mid: +a.mid || lt, bot: +a.bot || lt, l1: +a.l1 || 0.28, l2: +a.l2 || (+a.l1 || 0.28), r1: +a.r1 || 0.72, r2: +a.r2 || (+a.r1 || 0.72) };
+    return {
+      headBottom: hb, legTop: lt,
+      arm: function (nx, ny) {
+        if (ny <= A.top) return 0;
+        if ((nx < A.l1 && ny < A.mid) || (nx < A.l2 && ny < A.bot)) return -1;
+        if ((nx > A.r1 && ny < A.mid) || (nx > A.r2 && ny < A.bot)) return 1;
+        return 0;
+      },
+      joints: d.joints || { head: [0.5, hb], armL: [A.l1 - 0.03, A.top + 0.05], armR: [A.r1 + 0.03, A.top + 0.05],
+                            legL: [0.4, lt], legR: [0.6, lt], torso: [0.5, lt] },
+      eyes: d.eyes || [], eyeSize: d.eyeSize || [0.08, 0.07],
+      chest: d.chest || null, antenna: d.antenna || null, feet: d.feet || [[0.4, 1.0], [0.6, 1.0]]
+    };
+  }
+
   function cTex(draw) {
     var c = document.createElement('canvas'); c.width = c.height = 128;
     draw(c.getContext('2d'));
@@ -77,14 +100,17 @@
   var ALIAS = { run: 'walk', hug: 'love', shy: 'nod', rose: 'love', selfie: 'wave', thumb: 'nod', pout: 'sad', look: 'idle', trot: 'walk' };
 
   function build(scene, texture, presetName) {
-    var C = PRESETS[presetName] || PRESETS.robot;
+    var C = typeof presetName === 'object' && presetName ? fromData(presetName) : (PRESETS[presetName] || PRESETS.robot);
     var src = null;
     scene.updateMatrixWorld(true);
     scene.traverse(function (o) { if (o.isMesh && !src) src = o; });
     var geo = src.geometry.clone(); geo.applyMatrix4(src.matrixWorld);
     if (!geo.index) { var ii = new Uint32Array(geo.attributes.position.count); for (var q = 0; q < ii.length; q++) ii[q] = q; geo.setIndex(new T.BufferAttribute(ii, 1)); }
     smoothNormals(geo);
-    var mat = new T.MeshStandardMaterial({ map: texture || null, color: texture ? 0xffffff : 0xdddddd, roughness: 0.6, metalness: 0 });
+    // Tekstur terpisah (robot) / tekstur di dalam GLB / warna per titik (hasil "Warnai dari gambar")
+    var srcMat = [].concat(src.material)[0] || {};
+    var map = texture || srcMat.map || null, vcol = !map && !!geo.attributes.color;
+    var mat = new T.MeshStandardMaterial({ map: map, vertexColors: vcol, color: map || vcol ? 0xffffff : (srcMat.color ? srcMat.color.getHex() : 0xdddddd), roughness: 0.6, metalness: 0 });
     geo.computeBoundingBox();
     var mn = geo.boundingBox.min, mx = geo.boundingBox.max, Wd = mx.x - mn.x, Hd = mx.y - mn.y;
     function P(nx, ny) { return new T.Vector3(mn.x + nx * Wd, mx.y - ny * Hd, 0); }
@@ -109,9 +135,11 @@
     var G = {};
     Object.keys(parts).forEach(function (k) {
       var gg = new T.BufferGeometry();
-      ['position', 'uv', 'normal'].forEach(function (n) { if (geo.attributes[n]) gg.setAttribute(n, geo.attributes[n]); });
+      ['position', 'uv', 'normal', 'color'].forEach(function (n) { if (geo.attributes[n]) gg.setAttribute(n, geo.attributes[n]); });
       gg.setIndex(parts[k]);
-      var m = new T.Mesh(gg, mat); m.position.copy(JO[k]).negate();
+      // Mode periksa potongan (panel pembuat): tiap bagian diberi warna sendiri
+      var pm = global.YFParted && global.YFParted.debugColors ? new T.MeshLambertMaterial({ color: { head: 0xff5c8a, torso: 0x4da3ff, armL: 0xffc83d, armR: 0x39d98a, legL: 0xb266ff, legR: 0xff8a3d }[k] }) : mat;
+      var m = new T.Mesh(gg, pm); m.position.copy(JO[k]).negate();
       var pv = new T.Group(); pv.position.copy(JO[k]); pv.add(m); body.add(pv); G[k] = pv;
     });
     // kepala & lengan ikut badan
@@ -139,9 +167,9 @@
       G.head.add(pl); pl.visible = false; return pl;
     });
     var chest = glowSprite('rgba(80,190,255,.9)');
-    chest.position.copy(hit(C.chest[0], C.chest[1])).sub(JO.torso); chest.position.z += 0.02; G.torso.add(chest);
+    if (C.chest) { chest.position.copy(hit(C.chest[0], C.chest[1])).sub(JO.torso); chest.position.z += 0.02; G.torso.add(chest); }
     var ant = glowSprite('rgba(255,170,80,.9)');
-    var ap = P(C.antenna[0], C.antenna[1]); ap.z = (mn.z + mx.z) / 2; ant.position.copy(ap).sub(JO.head); G.head.add(ant);
+    if (C.antenna) { var ap = P(C.antenna[0], C.antenna[1]); ap.z = (mn.z + mx.z) / 2; ant.position.copy(ap).sub(JO.head); G.head.add(ant); }
     var flames = ['legL', 'legR'].map(function (k, i) {
       var f = glowSprite('rgba(255,140,40,.95)'), fp = P(C.feet[i][0], C.feet[i][1]); fp.z = (mn.z + mx.z) / 2;
       f.position.copy(fp).sub(JO[k]); f.visible = false; G[k].add(f); return f;
@@ -234,5 +262,5 @@
     };
   }
 
-  global.YFParted = { build: build };
+  global.YFParted = { build: build, debugColors: false };
 })(window);

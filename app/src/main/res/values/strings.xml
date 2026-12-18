@@ -459,7 +459,7 @@
     <string name="effect_first">Awal</string>
     <!-- Menu Kode Gift -->
     <string name="menu_gift">Kode Gift</string>
-    <string name="menu_gift_sub_fmt">Karakter rahasia · terbuka %1$d/%2$d</string>
+    <string name="menu_gift_sub_fmt">Karakter rahasia · %1$d gift terbuka</string>
     <string name="gift_title">Kode Gift</string>
     <string name="gift_heading">Surat terkunci</string>
     <string name="gift_sub">Buka segelnya dengan kode gift rahasia</string>
@@ -470,7 +470,13 @@
     <string name="gift_wait_fmt">Terlalu banyak salah. Tunggu %1$d detik ya.</string>
     <string name="gift_ok">Segel terbuka 💗</string>
     <string name="gift_already">Gift ini sudah kamu buka 💗</string>
-    <string name="gift_counter_fmt">Gift terbuka: %1$d/%2$d</string>
+    <string name="gift_counter_fmt">Gift terbuka: %1$d</string>
+    <string name="gift_checking">Mengecek segel… 💌</string>
+    <string name="gift_err_limit">Terlalu banyak percobaan. Coba lagi 30 menit lagi ya.</string>
+    <string name="gift_err_expired">Gift ini sudah lewat masa berlakunya 🥲</string>
+    <string name="gift_err_full">Gift ini sudah dibuka sebanyak batasnya 🥲</string>
+    <string name="gift_err_download">Kodenya benar, tapi karakternya gagal diunduh. Cek internet lalu coba lagi.</string>
+    <string name="gift_err_network">Tidak bisa terhubung ke server. Cek internet lalu coba lagi.</string>
     <string name="gift_opened_title">Gift yang sudah terbuka</string>
     <string name="gift_in_menu">Sudah masuk di menu Pilih 3D</string>
     <string name="gift_use">Pakai</string>

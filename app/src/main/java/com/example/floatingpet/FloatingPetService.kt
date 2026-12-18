@@ -1460,7 +1460,8 @@ class FloatingPetService : Service() {
 
     private fun animalEmoji(id: String): String = when (id) {
         "pug" -> "🐶"; "fox" -> "🦊"; "pig" -> "🐷"; "llama" -> "🦙"
-        "cow" -> "🐮"; "horse" -> "🐴"; "duck" -> "🦆"; "nala" -> "👧"; "nabila" -> "🧕"; "robot" -> "🤖"; else -> "🐱"
+        "cow" -> "🐮"; "horse" -> "🐴"; "duck" -> "🦆"; "nala" -> "👧"; "nabila" -> "🧕"; "robot" -> "🤖"
+        else -> if (id.startsWith("g_")) "🎁" else "🐱"
     }
 
     private fun effectItems(is3d: Boolean): List<EffectItem> {
@@ -1473,7 +1474,7 @@ class FloatingPetService : Service() {
             EffectItem("✨", getString(R.string.fx_sparkle), "sparkle"),
             EffectItem("🎵", getString(R.string.fx_meow), "meow")
         )
-        val fx = Yf3d.effects(currentAnimal).map { k ->
+        val fx = Yf3d.effects(this, currentAnimal).map { k ->
             when (k) {
                 "Idle" -> EffectItem(animalEmoji(currentAnimal), getString(R.string.fx_idle), k)
                 "Walk" -> EffectItem("🚶", getString(R.string.fx_walk), k)
@@ -1679,7 +1680,7 @@ class FloatingPetService : Service() {
                 "Meow", "Sound" -> {
                     play3dAnimation(key)
                     playCustomSound()
-                    showBubble(if (currentStyle == "ganas") "Grrr!" else Yf3d.sound(currentAnimal), 2500L)
+                    showBubble(if (currentStyle == "ganas") "Grrr!" else Yf3d.sound(this, currentAnimal), 2500L)
                 }
                 else -> play3dAnimation(key)
             }
@@ -1775,8 +1776,8 @@ class FloatingPetService : Service() {
         stopWander()
         showBubble(getString(R.string.gesture_bubble_fmt, item.from, "${g.emoji} ${g.label}"), 4000L)
         when {
-            is3dActive() && Yf3d.isChibi(currentAnimal) -> play3dAnimation(g.fx)
-            is3dActive() -> play3dAnimation(if (Yf3d.effects(currentAnimal).contains("Jump")) "Jump" else "Sound")
+            is3dActive() && Yf3d.isChibi(this, currentAnimal) -> play3dAnimation(g.fx)
+            is3dActive() -> play3dAnimation(if (Yf3d.effects(this, currentAnimal).contains("Jump")) "Jump" else "Sound")
             else -> runEffect("hop", false)
         }
         mainHandler.postDelayed({ gesturePlaying = false; playPendingGestures() }, 4500)
@@ -1789,7 +1790,7 @@ class FloatingPetService : Service() {
         wakeUp(); resetSleepTimer(); stopWander()
         showBubble(getString(R.string.mom_celebrate_fmt, what), 5000L)
         when {
-            is3dActive() && Yf3d.isChibi(currentAnimal) -> { play3dAnimation("Dance"); mainHandler.postDelayed({ play3dAnimation("Love") }, 4200) }
+            is3dActive() && Yf3d.isChibi(this, currentAnimal) -> { play3dAnimation("Dance"); mainHandler.postDelayed({ play3dAnimation("Love") }, 4200) }
             is3dActive() -> play3dAnimation("Jump")
             else -> runEffect("sparkle", false)
         }
@@ -1933,7 +1934,7 @@ class FloatingPetService : Service() {
         val to = if (room != null && room.members > 2) gestureTo else ""
         // karakter sendiri ikut bergerak
         when {
-            is3dActive() && Yf3d.isChibi(currentAnimal) -> play3dAnimation(if (g.fx == "Sleep") "Wave" else g.fx)
+            is3dActive() && Yf3d.isChibi(this, currentAnimal) -> play3dAnimation(if (g.fx == "Sleep") "Wave" else g.fx)
             is3dActive() -> play3dAnimation("Jump")
             else -> runEffect("hop", false)
         }
