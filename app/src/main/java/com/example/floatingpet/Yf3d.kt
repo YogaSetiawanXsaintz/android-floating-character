@@ -138,7 +138,21 @@ object Yf3d {
     }
 
     /** WebViewClient yang melayani /yf-local/... dari assets. */
-    fun client(ctx: Context): WebViewClient = object : WebViewClient() {
+    /**
+     * [onGone]: dipanggil bila proses gambar WebView mati (mis. memori habis karena model terlalu berat).
+     * Tanpa penanganan ini Android ikut menutup seluruh aplikasi.
+     */
+    fun client(ctx: Context, onGone: ((WebView) -> Unit)? = null): WebViewClient = object : WebViewClient() {
+        override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
+            val v = view ?: return true
+            if (onGone != null) onGone(v)
+            else {
+                (v.parent as? android.view.ViewGroup)?.removeView(v)
+                try { v.destroy() } catch (e: Exception) {}
+            }
+            return true
+        }
+
         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
             val url = request?.url ?: return null
             val path = url.path ?: return null

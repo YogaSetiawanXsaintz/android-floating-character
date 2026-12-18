@@ -843,7 +843,7 @@ class FloatingPetService : Service() {
             pet3dView.settings.cacheMode = WebSettings.LOAD_DEFAULT
             pet3dView.webChromeClient = WebChromeClient()
             // three.js, mesin yf3d & model hewan dilayani dari assets APK (/yf-local/...)
-            pet3dView.webViewClient = Yf3d.client(this)
+            pet3dView.webViewClient = Yf3d.client(this) { dead -> onRenderGone(dead) }
             pet3dView.addJavascriptInterface(petJs, "YFAndroid")
             currentAnimal = Yf3d.normalize(p.getString(KEY_ANIMAL, "cat"))
             currentStyle = Yf3d.normalizeStyle(p.getString(KEY_STYLE, "normal"))
@@ -855,6 +855,37 @@ class FloatingPetService : Service() {
                 null
             )
         }
+    }
+
+    private var lastRenderGone = 0L
+
+    /**
+     * Proses gambar 3D mati (biasanya memori habis karena model gift terlalu berat).
+     * WebView lama tidak bisa dipakai lagi: ganti dengan yang baru supaya aplikasi tidak ikut tertutup.
+     * Karakter gift online / mati 2× dalam semenit → kembali ke Kucing agar tidak berulang.
+     */
+    private fun onRenderGone(dead: WebView) {
+        val parent = dead.parent as? ViewGroup ?: return
+        val idx = parent.indexOfChild(dead)
+        val lp = dead.layoutParams
+        parent.removeView(dead)
+        try { dead.destroy() } catch (e: Exception) {}
+        val fresh = WebView(this).apply { id = R.id.pet_3d_view; layoutParams = lp }
+        parent.addView(fresh, idx)
+        pet3dView = fresh
+        pet3dView.setOnTouchListener { _, event ->
+            petImage.dispatchTouchEvent(MotionEvent.obtain(event))
+            true
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (Yf3d.isOnline(currentAnimal) || now - lastRenderGone < 60_000) {
+            val name = Yf3d.name(this, currentAnimal)
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(KEY_ANIMAL, "cat").apply()
+            Toast.makeText(this, getString(R.string.render_gone_fallback, name), Toast.LENGTH_LONG).show()
+        }
+        lastRenderGone = now
+        loadPetImage()
+        applyPetSize()
     }
 
     /**
