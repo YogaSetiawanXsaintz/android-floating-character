@@ -18,10 +18,10 @@ object Yf3d {
     const val BASE_URL = "https://vinish-models.pages.dev/"
     private const val LOCAL_PREFIX = "/yf-local/"
 
-    val ORDER = listOf("maruko", "nabila", "nala", "cat", "pug", "shiba", "husky", "wolf", "fox", "pig", "sheep", "llama", "cow", "bull", "horse", "zebra", "deer", "duck")
+    val ORDER = listOf("robot", "nabila", "nala", "cat", "pug", "shiba", "husky", "wolf", "fox", "pig", "sheep", "llama", "cow", "bull", "horse", "zebra", "deer", "duck")
     val STYLES = listOf("normal", "lucu", "ganas")
     /** Karakter rahasia: hanya muncul setelah dibuka lewat menu Kode Gift. */
-    val SECRET = setOf("nala", "nabila", "maruko")
+    val SECRET = setOf("nala", "nabila", "robot")
     const val KEY_OUTFIT = "chibi_outfit"
     const val KEY_MASK = "chibi_mask"
 
@@ -48,7 +48,7 @@ object Yf3d {
         "deer" -> "Rusa"
         "nala" -> "Nala"
         "nabila" -> "Nabila"
-        "maruko" -> "Maruko-chan"
+        "robot" -> "Robot V1"
         else -> "Kucing"
     }
 
@@ -69,7 +69,7 @@ object Yf3d {
         "deer" -> "Mbeek!"
         "nala" -> "Haii! 💗"
         "nabila" -> "Hehe 🌸"
-        "maruko" -> "Halo! 🌸"
+        "robot" -> "Bip bup! 🤖"
         else -> "Meong!"
     }
 
@@ -83,7 +83,7 @@ object Yf3d {
         // Lingkaran efek karakter chibi (berhalaman, semua gerakan)
         "nala" -> listOf("Wave", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
         "nabila" -> listOf("Wave", "Thumb", "Pout", "Rose", "Look", "Dance", "Selfie", "Clap", "Shy", "Hug", "Sleep", "Love", "Walk", "Run", "Jump")
-        "maruko" -> listOf("Wave", "Look", "Dance", "Clap", "Shy", "Sleep", "Love", "Walk", "Run", "Jump")
+        "robot" -> listOf("Wave", "Nod", "Dance", "Robo", "Clap", "Salute", "Love", "Fly", "Shock", "Sad", "Sleep", "Jump", "Walk")
         else -> listOf("Idle", "Walk", "Run", "Jump", "Sound")
     }
 
@@ -137,6 +137,7 @@ object Yf3d {
                     rel.endsWith(".json") || rel.endsWith(".gltf") -> "application/json"
                     rel.endsWith(".html") -> "text/html"
                     rel.endsWith(".png") -> "image/png"
+                    rel.endsWith(".jpg") || rel.endsWith(".jpeg") -> "image/jpeg"
                     else -> "application/octet-stream"
                 }
                 WebResourceResponse(mime, if (mime.startsWith("application/j") || mime == "text/html") "UTF-8" else null,

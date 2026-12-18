@@ -1460,7 +1460,7 @@ class FloatingPetService : Service() {
 
     private fun animalEmoji(id: String): String = when (id) {
         "pug" -> "🐶"; "fox" -> "🦊"; "pig" -> "🐷"; "llama" -> "🦙"
-        "cow" -> "🐮"; "horse" -> "🐴"; "duck" -> "🦆"; "nala" -> "👧"; "nabila" -> "🧕"; else -> "🐱"
+        "cow" -> "🐮"; "horse" -> "🐴"; "duck" -> "🦆"; "nala" -> "👧"; "nabila" -> "🧕"; "robot" -> "🤖"; else -> "🐱"
     }
 
     private fun effectItems(is3d: Boolean): List<EffectItem> {
@@ -1496,6 +1496,12 @@ class FloatingPetService : Service() {
                 "Thumb" -> EffectItem("👍", getString(R.string.fx_thumb), k)
                 "Pout" -> EffectItem("😗", getString(R.string.fx_pout), k)
                 "Rose" -> EffectItem("🌹", getString(R.string.fx_rose), k)
+                "Nod" -> EffectItem("🙂", getString(R.string.fx_nod), k)
+                "Salute" -> EffectItem("🫡", getString(R.string.fx_salute), k)
+                "Shock" -> EffectItem("😲", getString(R.string.fx_shock), k)
+                "Sad" -> EffectItem("😢", getString(R.string.fx_sad), k)
+                "Fly" -> EffectItem("🚀", getString(R.string.fx_fly), k)
+                "Robo" -> EffectItem("🤖", getString(R.string.fx_robo), k)
                 else -> EffectItem("🔊", getString(R.string.fx_sound), k)
             }
         }
