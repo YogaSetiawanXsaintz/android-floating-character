@@ -35,6 +35,7 @@ button.active{background:#7357db;border-color:#a995ff}
 <script src="/yf-local/lib/OrbitControls.js"></script>
 <script src="/yf-local/lib/GLTFLoader.js"></script>
 <script src="/yf-local/lib/chibi.js"></script>
+<script src="/yf-local/lib/parted.js"></script>
 <script src="/yf-local/lib/yf3d.js"></script>
 </head>
 <body>
@@ -75,7 +76,7 @@ function select(id){
   stage.innerHTML='';controls.innerHTML='';
   var info=YF3D.ANIMALS[id];
   status.textContent='Memuat '+info.name+'…';
-  var isChibi=info.builtin==='chibi';stylesEl.style.display=isChibi?'none':'flex';outfitsEl.style.display='none';outfitsEl.innerHTML='';
+  var isChibi=info.builtin==='chibi'||info.builtin==='parted';stylesEl.style.display=isChibi?'none':'flex';outfitsEl.style.display='none';outfitsEl.innerHTML='';
   yf=YF3D.create({el:stage,animal:id,style:style,outfit:outfit,mask:mask,orbit:true,background:0x10131b,margin:1.25,
     onProgress:function(p){status.textContent='Memuat '+info.name+'… '+p+'%';},
     onError:function(m){status.textContent=m;},

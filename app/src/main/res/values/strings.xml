@@ -395,6 +395,12 @@
     <string name="fx_pout">Cemberut</string>
     <string name="fx_rose">Kasih mawar</string>
     <string name="fx_lookfar">Lihat jauh</string>
+    <string name="fx_nod">Angguk</string>
+    <string name="fx_salute">Hormat</string>
+    <string name="fx_shock">Kaget</string>
+    <string name="fx_sad">Sedih</string>
+    <string name="fx_fly">Terbang</string>
+    <string name="fx_robo">Joget robot</string>
     <!-- Kirim gerakan -->
     <string name="tab_gesture">💞 Gerak</string>
     <string name="gesture_title">💞 Kirim gerakan</string>

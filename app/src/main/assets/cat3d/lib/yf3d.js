@@ -28,28 +28,31 @@ var YF3D = (function () {
     bull:  { name: 'Banteng', url: LOCAL + 'bull.glb', yaw: 0, fx: ['Idle', 'Walk', 'Run', 'Jump', 'Attack', 'Eat'], sound: 'Mhoooo!' },
     sheep: { name: 'Domba', url: LOCAL + 'sheep.glb', yaw: 0, fx: ['Idle', 'Walk', 'Trot', 'Jump', 'Sound'], sound: 'Mbeeek!' },
     // Karakter rahasia (terbuka lewat menu Kode Gift)
+    robot:  { name: 'Robot V1', builtin: 'parted', preset: 'robot', url: LOCAL + 'robot.glb', tex: LOCAL + 'robot_tex.jpg', secret: true, yaw: 0,
+              sound: 'Bip bup! 🤖', fx: ['Idle', 'Wave', 'Nod', 'Dance', 'Robo', 'Clap', 'Salute', 'Love', 'Fly', 'Shock', 'Sad', 'Sleep', 'Jump', 'Walk'] },
     nala:   { name: 'Nala', builtin: 'chibi', kind: 'nala', secret: true, yaw: 0, sound: 'Haii! 💗',
               fx: ['Idle', 'Wave', 'Walk', 'Run', 'Jump', 'Dance', 'Selfie', 'Clap', 'Shy', 'Hug', 'Sleep', 'Love'] },
     nabila: { name: 'Nabila', builtin: 'chibi', kind: 'nabila', secret: true, yaw: 0, sound: 'Hehe 🌸',
               fx: ['Idle', 'Wave', 'Thumb', 'Pout', 'Rose', 'Look', 'Walk', 'Run', 'Jump', 'Dance', 'Selfie', 'Clap', 'Shy', 'Hug', 'Sleep', 'Love'] },
-    maruko: { name: 'Maruko-chan', builtin: 'chibi', kind: 'maruko', secret: true, yaw: 0, sound: 'Halo! 🌸',
-              fx: ['Idle', 'Wave', 'Walk', 'Run', 'Jump', 'Dance', 'Clap', 'Shy', 'Sleep', 'Love', 'Look'] },
     zebra: { name: 'Zebra', url: LOCAL + 'zebra.glb', yaw: 0, fx: ['Idle', 'Walk', 'Trot', 'Jump', 'Sound'], sound: 'Hiiih!' }
   };
   var NEW = ['shiba', 'husky', 'wolf', 'sheep', 'bull', 'zebra', 'deer'];
-  var ORDER = ['maruko', 'nabila', 'nala', 'cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
+  var ORDER = ['robot', 'nabila', 'nala', 'cat', 'pug', 'shiba', 'husky', 'wolf', 'fox', 'pig', 'sheep', 'llama', 'cow', 'bull', 'horse', 'zebra', 'deer', 'duck'];
   /** Gaya karakter: normal, lucu (kepala besar, warna lembut, hati), ganas (gelap, kemerahan, siaga). */
   var STYLES = { normal: 'Normal', lucu: 'Lucu', ganas: 'Ganas' };
   var LABELS = { Idle: 'Diam', Walk: 'Jalan', Trot: 'Lari kecil', Run: 'Lari', Sit: 'Duduk', Meow: 'Meong',
                  Jump: 'Lompat', Eat: 'Makan', Look: 'Mengintai', Sound: 'Bersuara', Attack: 'Menyerang',
                  Wave: 'Melambai', Dance: 'Menari', Selfie: 'Selfie', Clap: 'Tepuk tangan', Shy: 'Malu', Hug: 'Peluk',
-                 Sleep: 'Tidur', Love: 'Kirim cinta', Thumb: '👍 Jempol', Pout: '😗 Cemberut', Rose: '🌹 Kasih mawar' };
+                 Sleep: 'Tidur', Love: 'Kirim cinta', Thumb: '👍 Jempol', Pout: '😗 Cemberut', Rose: '🌹 Kasih mawar',
+                 Nod: '🙂 Mengangguk', Salute: '🫡 Hormat', Shock: '😲 Kaget', Sad: '😢 Sedih', Fly: '🚀 Terbang', Robo: '🤖 Joget robot' };
   /** Nama aksi mesin chibi untuk tiap efek + lama aksi (detik, lalu kembali Diam). */
   var CHIBI_ACT = { Idle: 'idle', Walk: 'walk', Trot: 'walk', Run: 'run', Jump: 'jump', Wave: 'wave', Dance: 'dance',
                     Selfie: 'selfie', Clap: 'clap', Shy: 'shy', Hug: 'hug', Sleep: 'sleep', Love: 'love', Thumb: 'thumb',
-                    Pout: 'pout', Look: 'look', Rose: 'rose', Sound: 'wave', Meow: 'wave' };
-  var CHIBI_DUR = { wave: 2.6, jump: 3.3, love: 2.6, selfie: 3.4, clap: 3, shy: 3.2, hug: 3.2, thumb: 2.6, pout: 3, look: 3.5, rose: 3.8 };
-  var CREDITS = 'Maruko-style chibi fan character (procedural placeholder): Your Friends · Nala & Nabila: dibuat Your Friends · Hewan ternak, anjing, serigala, rusa, banteng, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
+                    Pout: 'pout', Look: 'look', Rose: 'rose', Sound: 'wave', Meow: 'wave',
+                    Nod: 'nod', Salute: 'salute', Shock: 'shock', Sad: 'sad', Fly: 'fly', Robo: 'robo' };
+  var CHIBI_DUR = { wave: 2.6, jump: 3.3, love: 2.6, selfie: 3.4, clap: 3, shy: 3.2, hug: 3.2, thumb: 2.6, pout: 3, look: 3.5, rose: 3.8,
+                    nod: 2.2, salute: 2.8, shock: 2.2, sad: 4, fly: 5, robo: 5 };
+  var CREDITS = 'Robot V1: model VNXY 3D Studio · Nala & Nabila: dibuat Your Friends · Hewan ternak, anjing, serigala, rusa, banteng, rubah: Quaternius (CC0) · Bebek: dibuat Your Friends · ' +
                 'Kucing: “Orange Tabby” vinish.dev (CC BY 4.0) · three.js (MIT)';
 
   /** Gambar simbol kecil (hati / tanda marah) untuk gaya Lucu & Ganas. */
@@ -209,7 +212,7 @@ var YF3D = (function () {
     }
 
     var chibi = null;
-    var style = STYLES[opts.style] && info.builtin !== 'chibi' ? opts.style : 'normal';
+    var style = STYLES[opts.style] && info.builtin !== 'chibi' && info.builtin !== 'parted' ? opts.style : 'normal';
     var headBone = null, headBase = null, mats = [], fxSprite = null;
     function applyStyle() {
       if (!model) return;
@@ -255,6 +258,19 @@ var YF3D = (function () {
     }
     if (info.builtin === 'duck') {
       setTimeout(function () { onModel(buildDuck(), null); }, 0);
+    } else if (info.builtin === 'parted') {
+      // Model GLB tanpa tulang (VNXY): dipotong jadi bagian-bagian lalu digerakkan
+      renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;
+      hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x606070); hemi.intensity = 1.05;
+      key.intensity = 0.5; fill.intensity = 0.2;
+      var texLoader = new THREE.TextureLoader();
+      texLoader.load(info.tex, function (tex) {
+        tex.flipY = false;
+        new THREE.GLTFLoader().load(info.url, function (gltf) {
+          chibi = window.YFParted.build(gltf.scene, tex, info.preset);
+          onModel(chibi.group, null);
+        }, undefined, function (e) { if (opts.onError) opts.onError(e); });
+      }, undefined, function (e) { if (opts.onError) opts.onError(e); });
     } else if (info.builtin === 'chibi') {
       setTimeout(function () {
         // Karakter chibi memakai lampu lembut tanpa tone mapping (warna pastel tidak pudar)
