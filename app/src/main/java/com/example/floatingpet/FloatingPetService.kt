@@ -125,6 +125,8 @@ class FloatingPetService : Service() {
     // Menu efek melingkar (tekan lama -> tab Efek). Hilang begitu satu efek dipilih.
     private var effectMenuView: View? = null
     private var effectPage = 0
+    private var effectTab = "mv"
+    private var pendingBubble: Pair<CharSequence, Long>? = null
     private val effectMenuTimeout = Runnable { closeEffectMenu() }
     private lateinit var meowBubble: TextView
     private lateinit var petBadge: TextView
@@ -283,6 +285,7 @@ class FloatingPetService : Service() {
         petImage = root.findViewById(R.id.pet_image)
         pet3dView = root.findViewById(R.id.pet_3d_view)
         meowBubble = root.findViewById(R.id.meow_bubble)
+        Recipes.sync(this)
         petBadge = root.findViewById(R.id.pet_badge)
         streakBadge = root.findViewById(R.id.streak_badge)
         streakBadge.setOnClickListener { openStreakPage() }
@@ -1117,6 +1120,7 @@ class FloatingPetService : Service() {
                     if (!isDraggingGesture && (Math.abs(deltaX) > touchSlopPx || Math.abs(deltaY) > touchSlopPx)) {
                         isDraggingGesture = true
                         mainHandler.removeCallbacks(longPressRunnable) // drag membatalkan tekan lama
+                        hideFxChip()
                     }
                     if (isDraggingGesture && view3dMode) {
                         // Mode Lihat 3D: geser = memutar model, karakter tidak berpindah
@@ -1182,6 +1186,7 @@ class FloatingPetService : Service() {
         playCustomSound()
 
         showBubble(randomTapText(this), MEOW_BUBBLE_MS) // teks tap acak dari menu
+        showFxChip() // ✨ kecil 3,5 dtk: ketuk untuk membuka lingkaran Gerakan / Efek
 
         // Karakter sedikit memantul (zoom in-out)
         val target = if (pet3dView.visibility == View.VISIBLE) pet3dView else petImage
@@ -1195,6 +1200,7 @@ class FloatingPetService : Service() {
      * balasan Chat AI). autoHideMs = 0 berarti tampil sampai digantikan pesan berikutnya.
      */
     private fun showBubble(text: CharSequence, autoHideMs: Long) {
+        if (effectMenuView != null) { pendingBubble = text to (if (autoHideMs > 0) autoHideMs else ROOM_BUBBLE_MS); return }
         stopWander() // gelembung muncul -> berhenti bergerak agar posisi tidak kacau
         wakeUp()
         resetSignStyle()
@@ -1528,6 +1534,23 @@ class FloatingPetService : Service() {
                 "Thumb" -> EffectItem("👍", getString(R.string.fx_thumb), k)
                 "Pout" -> EffectItem("😗", getString(R.string.fx_pout), k)
                 "Rose" -> EffectItem("🌹", getString(R.string.fx_rose), k)
+                "TailWag" -> EffectItem("🦊", getString(R.string.fx_tailwag), k)
+                "TailFan" -> EffectItem("🪭", getString(R.string.fx_tailfan), k)
+                "Ears" -> EffectItem("👂", getString(R.string.fx_ears), k)
+                "TailSpin" -> EffectItem("💫", getString(R.string.fx_tailspin), k)
+                "TailWave" -> EffectItem("🌊", getString(R.string.fx_tailwave), k)
+                "Howl" -> EffectItem("🌙", getString(R.string.fx_howl), k)
+                "Stretch" -> EffectItem("🙆", getString(R.string.fx_stretch), k)
+                "Chase" -> EffectItem("🔁", getString(R.string.fx_chase), k)
+                "Scratch" -> EffectItem("🐾", getString(R.string.fx_scratch), k)
+                "Swim" -> EffectItem("🐟", getString(R.string.fx_swim), k)
+                "Wiggle" -> EffectItem("〰️", getString(R.string.fx_wiggle), k)
+                "Puff" -> EffectItem("🐡", getString(R.string.fx_puff), k)
+                "FloatSleep" -> EffectItem("🫧", getString(R.string.fx_floatsleep), k)
+                "Sway" -> EffectItem("🍃", getString(R.string.fx_sway), k)
+                "Bloom" -> EffectItem("🌸", getString(R.string.fx_bloom), k)
+                "TopSpin" -> EffectItem("🌀", getString(R.string.fx_topspin), k)
+                "Wilt" -> EffectItem("🥀", getString(R.string.fx_wilt), k)
                 "Nod" -> EffectItem("🙂", getString(R.string.fx_nod), k)
                 "Salute" -> EffectItem("🫡", getString(R.string.fx_salute), k)
                 "Shock" -> EffectItem("😲", getString(R.string.fx_shock), k)
@@ -1598,11 +1621,16 @@ class FloatingPetService : Service() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun openEffectMenu(page: Int = 0) {
+    private fun openEffectMenu(page: Int = 0, tab: String = effectTab) {
         closeChatInput()
         closeEffectMenu()
+        hideFxChip()
         floatingView ?: return
         val is3d = is3dActive()
+        // kata-kata disembunyikan selama lingkaran terbuka (tidak bertumpuk); pesan baru menunggu
+        if (meowBubble.visibility == View.VISIBLE && pendingBubble == null) { mainHandler.removeCallbacks(hideBubbleRunnable); meowBubble.visibility = View.GONE; roomActions.visibility = View.GONE }
+        val recipes = if (is3d) Recipes.list(this) else emptyList()
+        effectTab = if (is3d && tab == "fx") "fx" else "mv"
         val target: View = if (is3d) pet3dView else petImage
         val loc = IntArray(2)
         target.getLocationOnScreen(loc)
@@ -1614,7 +1642,9 @@ class FloatingPetService : Service() {
         val cy = loc[1] + target.height * b[1] + visH / 2f
         val btn = dp(42)
         // Berhalaman: 7 efek per halaman + tombol "Lainnya" supaya semua gerakan bisa dipilih
-        val all = effectItems(is3d)
+        val all = if (effectTab == "fx") recipes.mapIndexed { i, r -> EffectItem(r.optString("icon", "✨").take(8), r.optString("name", "Efek").take(20), "recipe:$i") }
+            .ifEmpty { listOf(EffectItem("✨", getString(R.string.fx_tab_empty), "__none")) }
+            else effectItems(is3d)
         val per = 7
         val pages = if (all.size <= per + 1) 1 else (all.size + per - 1) / per
         effectPage = if (pages == 1) 0 else ((page % pages) + pages) % pages
@@ -1656,6 +1686,7 @@ class FloatingPetService : Service() {
                 }
                 setOnClickListener {
                     if (item.key == "__more") { openEffectMenu(effectPage + 1); return@setOnClickListener }
+                    if (item.key == "__none") return@setOnClickListener
                     closeEffectMenu()          // tombol langsung hilang
                     runEffect(item.key, is3d)  // lalu karakter bergerak bebas
                 }
@@ -1666,6 +1697,27 @@ class FloatingPetService : Service() {
             })
             bt.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(i * 30L).setDuration(170).start()
         }
+        // Tombol tab di tengah: 🦴 Gerakan / ✨ Efek (efek = resep dari panel, khusus karakter 3D)
+        if (is3d) {
+            val th = YfTheme.current(this)
+            val seg = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor((th.surface and 0xFFFFFF) or 0xF0000000.toInt()); setStroke(dp(1), th.accent) }
+            }
+            listOf("mv" to "🦴", "fx" to "✨").forEach { (k, e) ->
+                seg.addView(TextView(this).apply {
+                    text = e; textSize = 15f; gravity = Gravity.CENTER
+                    val on = k == effectTab
+                    setTextColor(if (on) 0xFF00222A.toInt() else th.text)
+                    background = GradientDrawable().apply { cornerRadius = dp(13).toFloat(); setColor(if (on) th.accent else 0) }
+                    setOnClickListener { if (k != effectTab) openEffectMenu(0, k) }
+                }, LinearLayout.LayoutParams(dp(38), dp(30)))
+            }
+            frame.addView(seg, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = (cx - dp(41)).roundToInt(); topMargin = (cy - dp(18)).roundToInt()
+            })
+        }
         // Geser kiri/kanan = pindah halaman, ketuk di luar = tutup
         var downX = 0f
         frame.setOnTouchListener { _, e ->
@@ -1673,7 +1725,7 @@ class FloatingPetService : Service() {
                 MotionEvent.ACTION_DOWN -> downX = e.rawX
                 MotionEvent.ACTION_UP -> {
                     val dx = e.rawX - downX
-                    if (pages > 1 && kotlin.math.abs(dx) > dp(40)) openEffectMenu(effectPage + if (dx < 0) 1 else -1)
+                    if (pages > 1 && kotlin.math.abs(dx) > dp(40)) openEffectMenu(effectPage + if (dx < 0) 1 else -1, effectTab)
                     else closeEffectMenu()
                 }
             }
@@ -1714,10 +1766,66 @@ class FloatingPetService : Service() {
         val v = effectMenuView ?: return
         effectMenuView = null
         try { windowManager.removeView(v) } catch (e: Exception) {}
+        // gelembung yang datang selama lingkaran terbuka ditampilkan sekarang
+        pendingBubble?.let { (t, ms) -> pendingBubble = null; mainHandler.postDelayed({ if (floatingView != null) showBubble(t, ms) }, 250) }
+    }
+
+    // ---- Tombol ✨ kecil setelah karakter diketuk (cara ketuk C) ----
+    private var fxChipView: View? = null
+    private val fxChipTimeout = Runnable { hideFxChip() }
+
+    private fun showFxChip() {
+        hideFxChip()
+        val fv = floatingView ?: return
+        val target: View = if (is3dActive()) pet3dView else petImage
+        val loc = IntArray(2); target.getLocationOnScreen(loc)
+        val b = activeBounds()
+        val right = loc[0] + target.width * (1 - b[2])
+        val top = loc[1] + target.height * b[1]
+        val size = dp(38)
+        val th = YfTheme.current(this)
+        val chip = TextView(this).apply {
+            text = "✨"; textSize = 17f; gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(th.accent); setStroke(dp(2), 0x66FFFFFF) }
+            elevation = dp(4).toFloat()
+            scaleX = 0.4f; scaleY = 0.4f; alpha = 0f
+            setOnClickListener {
+                hideFxChip()
+                mainHandler.removeCallbacks(hideBubbleRunnable); meowBubble.visibility = View.GONE; roomActions.visibility = View.GONE
+                openEffectMenu(0, "mv")
+            }
+        }
+        val dm = resources.displayMetrics
+        val params = WindowManager.LayoutParams(size, size, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (right - size * 0.3f).roundToInt().coerceIn(0, dm.widthPixels - size)
+            y = (top - size * 0.2f).roundToInt().coerceIn(0, dm.heightPixels - size)
+        }
+        try {
+            windowManager.addView(chip, params); fxChipView = chip
+            chip.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(160).start()
+            mainHandler.postDelayed(fxChipTimeout, 3500)
+        } catch (e: Exception) { Log.w(TAG, "Tombol efek gagal ditampilkan", e) }
+    }
+
+    private fun hideFxChip() {
+        mainHandler.removeCallbacks(fxChipTimeout)
+        val v = fxChipView ?: return
+        fxChipView = null
+        try { windowManager.removeView(v) } catch (e: Exception) {}
     }
 
     /** Jalankan efek: animasi 3D untuk kucing 3D, atau gerak sederhana untuk gambar/GIF. */
     private fun runEffect(key: String, is3d: Boolean) {
+        if (key.startsWith("recipe:")) {
+            val r = Recipes.list(this).getOrNull(key.removePrefix("recipe:").toIntOrNull() ?: -1) ?: return
+            wakeUp(); resetSleepTimer()
+            js3d("YF.playRecipe(${r})")
+            mainHandler.postDelayed({ if (floatingView != null) showBubble(r.optString("icon", "✨") + " " + r.optString("name", ""), 1800L) }, 250)
+            return
+        }
         if (is3d) {
             when (key) {
                 "Spin360" -> { wakeUp(); resetSleepTimer(); js3d("YF.spin()") }
@@ -3458,6 +3566,7 @@ class FloatingPetService : Service() {
 
     override fun onDestroy() {
         closeEffectMenu()
+        hideFxChip()
         closeGesturePanel()
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)

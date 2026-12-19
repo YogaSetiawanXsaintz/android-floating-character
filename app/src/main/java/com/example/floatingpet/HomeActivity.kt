@@ -175,6 +175,7 @@ class HomeActivity : AppCompatActivity() {
         askVibrationOnce()
         updateChecker.onResume() // lanjut pasang update setelah izin diberikan
         // Gift online yang sudah dibuka: unduh versi baru bila pembuat memperbaruinya
+        Recipes.sync(this) // resep efek terbaru dari panel pembuat (tanpa update APK)
         Gifts.sync(this) {
             refreshUi(); loadPreview()
             if (FloatingPetService.isRunning) startService(Intent(this, FloatingPetService::class.java)
