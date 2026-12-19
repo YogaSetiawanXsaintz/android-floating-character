@@ -1546,7 +1546,7 @@ class FloatingPetService : Service() {
                 "Jelly" -> EffectItem("🍮", getString(R.string.fx_jelly), k)
                 "Float" -> EffectItem("👻", getString(R.string.fx_float), k)
                 "Roll" -> EffectItem("🔵", getString(R.string.fx_roll), k)
-                "Shake" -> EffectItem("🙅", getString(R.string.fx_shake), k)
+                "Shake" -> EffectItem("🙅", getString(R.string.fx_shake_head), k)
                 "Peek" -> EffectItem("🫣", getString(R.string.fx_peek), k)
                 "Flip" -> EffectItem("🤸", getString(R.string.fx_flip), k)
                 else -> EffectItem("🔊", getString(R.string.fx_sound), k)

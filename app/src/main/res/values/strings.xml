@@ -413,7 +413,7 @@
     <string name="fx_jelly">Goyang jeli</string>
     <string name="fx_float">Melayang</string>
     <string name="fx_roll">Berguling</string>
-    <string name="fx_shake">Geleng</string>
+    <string name="fx_shake_head">Geleng</string>
     <string name="fx_peek">Mengintip</string>
     <string name="fx_flip">Salto</string>
     <string name="render_gone_fallback">%1$s terlalu berat untuk HP ini, kembali ke Kucing dulu.</string>
