@@ -409,6 +409,13 @@
     <string name="fx_kiss">Cium jauh</string>
     <string name="fx_angry">Ngambek</string>
     <string name="fx_star">Berkilau</string>
+    <string name="fx_bounce">Pantul jeli</string>
+    <string name="fx_jelly">Goyang jeli</string>
+    <string name="fx_float">Melayang</string>
+    <string name="fx_roll">Berguling</string>
+    <string name="fx_shake">Geleng</string>
+    <string name="fx_peek">Mengintip</string>
+    <string name="fx_flip">Salto</string>
     <string name="render_gone_fallback">%1$s terlalu berat untuk HP ini, kembali ke Kucing dulu.</string>
     <string name="render_gone_preview">Karakter terlalu berat untuk ditampilkan di HP ini.</string>
     <!-- Kirim gerakan -->
