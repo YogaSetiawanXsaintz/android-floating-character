@@ -386,7 +386,7 @@ var YF3D = (function () {
       }
       // ---- Mode Lihat 3D: kembali pelan ke depan setelah selesai ----
       if (!state.viewing) { state.viewYaw *= 0.9; state.viewPitch *= 0.9; }
-      root.rotation.set(state.viewPitch, state.yaw + state.viewYaw + info.yaw, 0);
+      root.rotation.set(state.viewPitch, state.yaw + state.viewYaw + (+info.yaw || 0), 0);
       // Kamera mundur pelan saat badan menyamping (supaya ekor/kepala tidak terpotong)
       if (!orbit && size) {
         var want = Math.min(1, Math.abs(Math.sin(state.yaw + state.viewYaw)) + Math.abs(state.viewPitch) * 0.5);
