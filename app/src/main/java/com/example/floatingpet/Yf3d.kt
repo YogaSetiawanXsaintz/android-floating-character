@@ -26,7 +26,7 @@ object Yf3d {
     const val KEY_MASK = "chibi_mask"
 
     /** Karakter dengan gerakan sendiri (chibi / model dipotong), tanpa gaya Lucu/Ganas. */
-    fun isChibi(ctx: Context, id: String) = id in SECRET || Gifts.onlineChar(ctx, id)?.engine == "parted"
+    fun isChibi(ctx: Context, id: String) = id in SECRET || Gifts.onlineChar(ctx, id)?.engine.let { it == "parted" || it == "rig" }
     fun isOnline(id: String) = id.startsWith("g_")
     fun isAvailable(ctx: Context, id: String) =
         if (isOnline(id)) Gifts.onlineChar(ctx, id) != null else id !in SECRET || id in Gifts.unlockedAnimals(ctx)
@@ -111,6 +111,7 @@ object Yf3d {
             .replace("__MASK__", p.getBoolean(KEY_MASK, false).toString())
             .replace("__UNLOCKED__", unlocked)
             .replace("__ONLINE__", Gifts.onlineJs(ctx))
+            .replace("__RECIPES__", Recipes.json(ctx))
         if (file == "index.html") {
             // Halaman preview ikut tema warna aplikasi
             val t = YfTheme.current(ctx)
@@ -161,7 +162,7 @@ object Yf3d {
             if (rel.contains("..")) return null
             return try {
                 // Karakter gift online: /yf-local/gift/<key>/<file> dari penyimpanan aplikasi
-                val gm = Regex("^gift/([a-z0-9]{4,16})/(model\\.glb|tex\\.(jpg|png|webp))$").matchEntire(rel)
+                val gm = Regex("^gift/([a-z0-9]{4,16})/(model\\.glb|thumb\\.png|tex\\.(jpg|png|webp))$").matchEntire(rel)
                 val stream = if (gm != null) java.io.File(Gifts.charDir(ctx, gm.groupValues[1]), gm.groupValues[2]).inputStream()
                     else ctx.assets.open("cat3d/$rel")
                 val mime = when {

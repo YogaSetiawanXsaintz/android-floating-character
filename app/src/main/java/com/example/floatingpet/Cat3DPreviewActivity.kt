@@ -77,6 +77,7 @@ class Cat3DPreviewActivity : AppCompatActivity() {
                 @JavascriptInterface fun onOutfit(i: Int) { outfit = i }
                 @JavascriptInterface fun onMask(on: Boolean) { mask = on }
                 @JavascriptInterface fun onBounds(json: String) {}
+                @JavascriptInterface fun openGift(x: String) { runOnUiThread { startActivity(android.content.Intent(this@Cat3DPreviewActivity, GiftActivity::class.java)) } }
             }, "YFAndroid")
             loadDataWithBaseURL(Yf3d.BASE_URL, Yf3d.html(this@Cat3DPreviewActivity, "index.html", selected, style),
                 "text/html", "UTF-8", null)

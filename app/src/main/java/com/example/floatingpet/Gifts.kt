@@ -48,6 +48,7 @@ object Gifts {
         val fx: List<String>,
         val yaw: Double,
         val preset: JSONObject?,
+        val rig: JSONObject?,
         val texExt: String?,
         val hasThumb: Boolean
     )
@@ -111,10 +112,11 @@ object Gifts {
                 id = "g_$key", key = key,
                 name = c.optString("name", "Gift").take(24),
                 sound = c.optString("sound", "Hai! 🎁").take(40),
-                engine = if (c.optString("engine") == "parted") "parted" else "whole",
+                engine = when (c.optString("engine")) { "parted" -> "parted"; "rig" -> "rig"; else -> "whole" },
                 fx = fx.ifEmpty { listOf("Idle", "Jump") },
                 yaw = c.optDouble("yaw", 0.0).let { if (it.isNaN()) 0.0 else it },
                 preset = c.optJSONObject("preset"),
+                rig = c.optJSONObject("rig"),
                 texExt = texExt(c),
                 hasThumb = c.optString("thumb").isNotEmpty() && !c.isNull("thumb")
             )
@@ -155,6 +157,7 @@ object Gifts {
                 put("fx", JSONArray(listOf("Idle") + c.fx.filter { it != "Idle" }))
                 put("url", base + "model.glb"); put("soft", true)
                 if (c.engine == "parted") { put("builtin", "parted"); put("preset", c.preset ?: JSONObject()) }
+                if (c.engine == "rig") { put("builtin", "rig"); put("rig", c.rig ?: JSONObject()) }
                 if (c.texExt != null) put("tex", base + "tex." + c.texExt)
             })
         }
