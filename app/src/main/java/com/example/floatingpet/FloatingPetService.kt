@@ -271,7 +271,49 @@ class FloatingPetService : Service() {
                 mainHandler.post { if (floatingView != null) openRoomWindow(id) }
             }
         }
+        goForegroundPet()
         return START_STICKY
+    }
+
+    /**
+     * Jadikan layanan depan (notifikasi diam di laci notifikasi). Tanpa ini Android / penghemat
+     * baterai (Xiaomi, Oppo, Vivo, Samsung) mematikan karakter saat aplikasi ditutup dari "terbaru"
+     * atau setelah beberapa menit — karakter & aplikasi seperti "keluar sendiri" tanpa crash.
+     */
+    private fun goForegroundPet() {
+        try {
+            NotifyCenter.createChannels(this)
+            val open = android.app.PendingIntent.getActivity(
+                this, ID_PET_FG, Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = androidx.core.app.NotificationCompat.Builder(this, NotifyCenter.CH_BG)
+                .setSmallIcon(R.drawable.ic_bell)
+                .setContentTitle(getString(R.string.pet_fg_title))
+                .setContentText(getString(R.string.pet_fg_text))
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .setContentIntent(open)
+                .build()
+            androidx.core.app.ServiceCompat.startForeground(
+                this, ID_PET_FG, n,
+                if (Build.VERSION.SDK_INT >= 34) android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Tidak bisa jadi layanan depan", e)
+        }
+    }
+
+    private var trimNoted = false
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!trimNoted && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL &&
+            level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            trimNoted = true
+            val rt = Runtime.getRuntime()
+            CrashLog.note(this, "MEMORI HP HAMPIR PENUH", "trim level $level · heap ${(rt.totalMemory() - rt.freeMemory()) / 1048576} MB")
+        }
     }
 
     @SuppressLint("InflateParams", "ClickableViewAccessibility")
@@ -374,7 +416,7 @@ class FloatingPetService : Service() {
         RoomClient.setTheme(this, YfTheme.current(this).id) {}
 
         // 5. Interaksi
-        closeButton.setOnClickListener { stopSelf() }
+        closeButton.setOnClickListener { stopByUser = true; stopSelf() }
         setupDragAndTap()
 
         // 6. Mulai timer auto-sleep (5 menit tanpa sentuhan -> tidur)
@@ -3571,6 +3613,8 @@ class FloatingPetService : Service() {
     }
 
     override fun onDestroy() {
+        if (!stopByUser) CrashLog.note(this, "KARAKTER DIHENTIKAN SISTEM", "layanan karakter ditutup tanpa perintah pengguna")
+        stopByUser = false
         closeEffectMenu()
         hideFxChip()
         closeGesturePanel()
@@ -3652,6 +3696,9 @@ class FloatingPetService : Service() {
         const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
         const val KEY_PET_SIZE = "pet_size"
         const val KEY_LAST_CRASH = "last_crash"
+        private const val ID_PET_FG = 3001
+        /** true bila pengguna sendiri yang mematikan karakter (tombol X / sakelar di menu). */
+        @Volatile var stopByUser = false
         const val KEY_API_KEY = "api_key"
         const val KEY_BASE_URL = "base_url"
         const val KEY_MODEL = "model"

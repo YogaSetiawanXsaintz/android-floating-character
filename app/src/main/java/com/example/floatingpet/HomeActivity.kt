@@ -134,6 +134,7 @@ class HomeActivity : AppCompatActivity() {
                     requestOverlayPermission()
                 }
             } else {
+                FloatingPetService.stopByUser = true
                 stopService(Intent(this, FloatingPetService::class.java))
                 Toast.makeText(this, getString(R.string.pet_stopped), Toast.LENGTH_SHORT).show()
             }
