@@ -5,6 +5,8 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,6 +27,7 @@ object CrashLog {
     private const val KEY_LOG = "entries"
     private const val KEY_SEEN_EXIT = "seen_exit_ts"
     private const val KEY_UNREAD = "unread"
+    private const val KEY_QUEUE = "queue" // laporan yang belum terkirim ke server
     private const val SEP = "\n\n━━━━━━━━━━\n\n"
     private const val MAX_ENTRIES = 6
 
@@ -50,7 +53,11 @@ object CrashLog {
         val p = prefs(ctx)
         val old = p.getString(KEY_LOG, "").orEmpty().split(SEP).filter { it.isNotBlank() }
         val entries = (listOf(header(kind, at) + "\n" + detail) + old).take(MAX_ENTRIES)
+        val q = try { JSONArray(p.getString(KEY_QUEUE, "[]")) } catch (e: Exception) { JSONArray() }
+        q.put(JSONObject().put("kind", kind).put("detail", header(kind, at) + "\n" + detail))
+        while (q.length() > 10) q.remove(0)
         val ed = p.edit().putString(KEY_LOG, entries.joinToString(SEP)).putBoolean(KEY_UNREAD, true)
+            .putString(KEY_QUEUE, q.toString())
         if (sync) ed.commit() else ed.apply()
     }
 
@@ -103,6 +110,42 @@ object CrashLog {
         ApplicationExitInfo.REASON_OTHER -> "LAINNYA"
         // USER_REQUESTED, USER_STOPPED, EXIT_SELF, PERMISSION_CHANGE, PACKAGE_UPDATED: normal
         else -> null
+    }
+
+    @Volatile private var sending = false
+
+    /** Kirim laporan yang tertunda ke server (otomatis, tanpa data pribadi). */
+    fun flush(ctx: Context) {
+        val app = ctx.applicationContext
+        if (sending) return
+        val p = prefs(app)
+        if (!p.getBoolean("queue_init", false)) {
+            // catatan dari versi sebelumnya (sebelum ada kirim otomatis) ikut dikirim sekali
+            val q0 = JSONArray()
+            text(app).split(SEP).filter { it.isNotBlank() }.take(MAX_ENTRIES).reversed().forEach {
+                q0.put(JSONObject().put("kind", it.substringAfter("[").substringBefore("]")).put("detail", it))
+            }
+            p.edit().putString(KEY_QUEUE, q0.toString()).putBoolean("queue_init", true).commit()
+        }
+        val q = try { JSONArray(p.getString(KEY_QUEUE, "[]")) } catch (e: Exception) { JSONArray() }
+        if (q.length() == 0) return
+        val item = q.optJSONObject(0) ?: run { p.edit().putString(KEY_QUEUE, "[]").apply(); return }
+        sending = true
+        val body = JSONObject()
+            .put("p_ver", BuildConfig.VERSION_CODE)
+            .put("p_sdk", Build.VERSION.SDK_INT)
+            .put("p_device", "${Build.MANUFACTURER} ${Build.MODEL}")
+            .put("p_kind", item.optString("kind"))
+            .put("p_detail", item.optString("detail"))
+        RoomClient.rpc("app_crash_report", body) { r ->
+            sending = false
+            if (r != null && r.optBoolean("ok", false)) {
+                val now = try { JSONArray(p.getString(KEY_QUEUE, "[]")) } catch (e: Exception) { JSONArray() }
+                if (now.length() > 0) now.remove(0)
+                p.edit().putString(KEY_QUEUE, now.toString()).apply()
+                if (now.length() > 0) flush(app)
+            }
+        }
     }
 
     fun text(ctx: Context): String = prefs(ctx).getString(KEY_LOG, "").orEmpty()

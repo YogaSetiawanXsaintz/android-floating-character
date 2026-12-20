@@ -213,6 +213,7 @@ class HomeActivity : AppCompatActivity() {
             prefs.edit().remove(FloatingPetService.KEY_LAST_CRASH).apply()
         }
         CrashLog.collectExitReasons(this)
+        CrashLog.flush(this)
         showCrashLog(force = false)
     }
 
@@ -228,7 +229,7 @@ class HomeActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.crash_title)
-            .setMessage(getString(R.string.crash_hint) + "\n\n" + log.take(2500))
+            .setMessage(getString(R.string.crash_hint_auto) + "\n\n" + log.take(2500))
             .setPositiveButton(R.string.crash_copy) { _, _ ->
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Your Friends error", log))

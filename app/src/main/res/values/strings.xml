@@ -142,6 +142,7 @@
     <string name="chat_api_error">Chat AI gagal (%1$s). Cek API key / saldo.</string>
     <string name="crash_title">Catatan error</string>
     <string name="crash_hint">Karakter/aplikasi sempat tertutup sendiri. Tekan Salin lalu kirim teksnya ke pembuat aplikasi.</string>
+    <string name="crash_hint_auto">Karakter/aplikasi sempat tertutup sendiri. Laporan teknisnya (tanpa data pribadi) sudah dikirim otomatis ke pembuat aplikasi.</string>
     <string name="crash_none">Tidak ada catatan error</string>
     <string name="crash_clear">Hapus</string>
     <string name="crash_copy">Salin</string>
