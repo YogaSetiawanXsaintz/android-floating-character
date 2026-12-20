@@ -104,6 +104,8 @@ class HomeActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_version).apply {
             text = getString(R.string.update_version_fmt, BuildConfig.VERSION_NAME)
             setOnClickListener { updateChecker.check(manual = true) }
+            // tekan lama: buka catatan error (untuk dikirim ke pembuat)
+            setOnLongClickListener { showCrashLog(force = true); true }
         }
         // Banner "Update tersedia" di paling atas menu utama
         val banner = findViewById<TextView>(R.id.tv_update_banner)
@@ -206,16 +208,33 @@ class HomeActivity : AppCompatActivity() {
      * terakhirnya di sini. Tekan "Salin" lalu kirim teksnya untuk dianalisis.
      */
     private fun showLastCrashIfAny() {
-        val crash = prefs.getString(FloatingPetService.KEY_LAST_CRASH, null) ?: return
-        prefs.edit().remove(FloatingPetService.KEY_LAST_CRASH).apply()
+        // pindahkan catatan lama (versi sebelumnya) ke catatan baru
+        prefs.getString(FloatingPetService.KEY_LAST_CRASH, null)?.let {
+            prefs.edit().remove(FloatingPetService.KEY_LAST_CRASH).apply()
+        }
+        CrashLog.collectExitReasons(this)
+        showCrashLog(force = false)
+    }
+
+    /** Catatan error: muncul sendiri bila ada yang baru, atau lewat tekan lama tulisan versi. */
+    private fun showCrashLog(force: Boolean) {
+        if (!force && !CrashLog.hasUnread(this)) return
+        CrashLog.collectExitReasons(this)
+        val log = CrashLog.text(this)
+        CrashLog.markRead(this)
+        if (log.isBlank()) {
+            Toast.makeText(this, getString(R.string.crash_none), Toast.LENGTH_SHORT).show()
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.crash_title)
-            .setMessage(crash.take(1500))
+            .setMessage(getString(R.string.crash_hint) + "\n\n" + log.take(2500))
             .setPositiveButton(R.string.crash_copy) { _, _ ->
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("FloatingPet error", crash))
+                cm.setPrimaryClip(ClipData.newPlainText("Your Friends error", log))
                 Toast.makeText(this, getString(R.string.crash_copied), Toast.LENGTH_SHORT).show()
             }
+            .setNeutralButton(R.string.crash_clear) { _, _ -> CrashLog.clear(this) }
             .setNegativeButton(R.string.crash_close, null)
             .show()
     }

@@ -140,7 +140,10 @@
     <string name="chat_failed">Ups... jaringannya error. Meong!</string>
     <string name="chat_bad_config">Pengaturan Chat AI salah: %1$s</string>
     <string name="chat_api_error">Chat AI gagal (%1$s). Cek API key / saldo.</string>
-    <string name="crash_title">Ada error terakhir</string>
+    <string name="crash_title">Catatan error</string>
+    <string name="crash_hint">Karakter/aplikasi sempat tertutup sendiri. Tekan Salin lalu kirim teksnya ke pembuat aplikasi.</string>
+    <string name="crash_none">Tidak ada catatan error</string>
+    <string name="crash_clear">Hapus</string>
     <string name="crash_copy">Salin</string>
     <string name="crash_close">Tutup</string>
     <string name="crash_copied">Error disalin</string>
