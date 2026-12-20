@@ -286,6 +286,8 @@ class FloatingPetService : Service() {
         pet3dView = root.findViewById(R.id.pet_3d_view)
         meowBubble = root.findViewById(R.id.meow_bubble)
         Recipes.sync(this)
+        CrashLog.collectExitReasons(this)
+        CrashLog.flush(this)
         petBadge = root.findViewById(R.id.pet_badge)
         streakBadge = root.findViewById(R.id.streak_badge)
         streakBadge.setOnClickListener { openStreakPage() }
