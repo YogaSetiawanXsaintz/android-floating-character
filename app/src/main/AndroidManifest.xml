@@ -14,6 +14,8 @@
     <!-- Notifikasi di latar: layanan latar (dataSync) + izin dikecualikan dari optimasi baterai -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Karakter melayang berjalan sebagai layanan depan agar tidak dimatikan sistem -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Izin membaca galeri:
@@ -237,7 +239,12 @@
         <!-- Service yang menampilkan karakter melayang -->
         <service
             android:name=".FloatingPetService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Karakter teman virtual yang melayang di atas layar (overlay) dan harus tetap tampil saat pengguna memakai aplikasi lain." />
+        </service>
     </application>
     
      <!-- Izin untuk fitur Chat AI (koneksi ke internet) -->

@@ -108,6 +108,8 @@ object CrashLog {
         ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "GAGAL MULAI"
         ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "KOMPONEN MATI"
         ApplicationExitInfo.REASON_OTHER -> "LAINNYA"
+        ApplicationExitInfo.REASON_USER_REQUESTED -> "DIHENTIKAN PAKSA (pembersih RAM / paksa berhenti)"
+        ApplicationExitInfo.REASON_USER_STOPPED -> "DIHENTIKAN PENGGUNA"
         // USER_REQUESTED, USER_STOPPED, EXIT_SELF, PERMISSION_CHANGE, PACKAGE_UPDATED: normal
         else -> null
     }
@@ -147,6 +149,9 @@ object CrashLog {
             }
         }
     }
+
+    /** Catatan tambahan (mis. layanan karakter dihentikan sistem). */
+    fun note(ctx: Context, kind: String, detail: String) = add(ctx, kind, detail, sync = true)
 
     fun text(ctx: Context): String = prefs(ctx).getString(KEY_LOG, "").orEmpty()
     fun hasUnread(ctx: Context) = prefs(ctx).getBoolean(KEY_UNREAD, false) && text(ctx).isNotBlank()
