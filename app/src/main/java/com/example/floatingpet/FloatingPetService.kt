@@ -330,8 +330,6 @@ class FloatingPetService : Service() {
         }
 
         // 3. Tampilkan karakter di atas layar
-        installCrashRecorder()
-
         windowManager.addView(root, layoutParams)
         floatingView = root
 
@@ -362,7 +360,7 @@ class FloatingPetService : Service() {
                     val maxY = (resources.displayMetrics.heightPixels - newH).coerceAtLeast(0)
                     layoutParams.y = (layoutParams.y - dy).coerceIn(0, maxY)
                 }
-                windowManager.updateViewLayout(v, layoutParams)
+                wmUpdate(v, layoutParams)
             }
         }
 
@@ -544,7 +542,7 @@ class FloatingPetService : Service() {
         val maxY = (resources.displayMetrics.heightPixels - (view.height - offset)).coerceAtLeast(0)
         layoutParams.y = (layoutParams.y + offset).coerceIn(0, maxY)
         bubbleShiftHandled = true
-        windowManager.updateViewLayout(view, layoutParams)
+        wmUpdate(view, layoutParams)
     }
 
     /** Tinggi gelembung teks (+ margin) yang sedang tampil di atas karakter. */
@@ -556,6 +554,12 @@ class FloatingPetService : Service() {
             extra = roomActions.height + ((roomActions.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0)
         }
         return meowBubble.height + margin + extra
+    }
+
+    /** Geser/ubah jendela dengan aman: abaikan bila jendela sudah dilepas (dulu bisa crash -> karakter hilang). */
+    private fun wmUpdate(v: View?, p: ViewGroup.LayoutParams) {
+        if (v == null) return
+        try { windowManager.updateViewLayout(v, p) } catch (e: Exception) { Log.w(TAG, "updateViewLayout dilewati", e) }
     }
 
     /**
@@ -596,7 +600,7 @@ class FloatingPetService : Service() {
                 // Posisi target dihitung tanpa gelembung; kurangi tinggi gelembung
                 // yang sedang tampil agar karakter tetap di posisi yang benar
                 layoutParams.y = ((anim.animatedValue as Int) - bubbleOffset()).coerceAtLeast(0)
-                floatingView?.let { windowManager.updateViewLayout(it, layoutParams) }
+                floatingView?.let { wmUpdate(it, layoutParams) }
             }
             start()
         }
@@ -916,7 +920,7 @@ class FloatingPetService : Service() {
             val maxY = (resources.displayMetrics.heightPixels - view.height - 8).coerceAtLeast(0)
             if (layoutParams.y > maxY) {
                 layoutParams.y = maxY
-                windowManager.updateViewLayout(view, layoutParams)
+                wmUpdate(view, layoutParams)
             }
         }
     }
@@ -1135,7 +1139,7 @@ class FloatingPetService : Service() {
                             val r = windowRange()
                             layoutParams.x = (dragInitialX + deltaX).coerceIn(r[0], r[1])
                             layoutParams.y = (dragInitialY + deltaY).coerceIn(r[2], r[3])
-                            windowManager.updateViewLayout(it, layoutParams)
+                            wmUpdate(it, layoutParams)
                         }
                     }
                     true
@@ -1883,7 +1887,7 @@ class FloatingPetService : Service() {
                 if (x <= r[0]) { x = r[0].toFloat(); dir = 1 } else if (x >= r[1]) { x = r[1].toFloat(); dir = -1 }
                 layoutParams.x = x.roundToInt()
                 face3d(dir)
-                windowManager.updateViewLayout(v, layoutParams)
+                wmUpdate(v, layoutParams)
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
@@ -3449,7 +3453,7 @@ class FloatingPetService : Service() {
                 face3d(walkDir)
                 // Goyang kiri-kanan kecil seperti sedang melangkah
                 petImage.rotation = (sin(anim.animatedFraction * PI * 8) * 4).toFloat()
-                windowManager.updateViewLayout(v, layoutParams)
+                wmUpdate(v, layoutParams)
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
@@ -3477,14 +3481,14 @@ class FloatingPetService : Service() {
                 val v = floatingView ?: return@addUpdateListener
                 val f = anim.animatedValue as Float
                 layoutParams.y = (startY - sin(f * PI) * hopPx).roundToInt()
-                windowManager.updateViewLayout(v, layoutParams)
+                wmUpdate(v, layoutParams)
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     // Selalu mendarat di posisi semula, juga saat dibatalkan
                     val v = floatingView ?: return
                     layoutParams.y = startY
-                    windowManager.updateViewLayout(v, layoutParams)
+                    wmUpdate(v, layoutParams)
                 }
             })
             start()
@@ -3600,7 +3604,7 @@ class FloatingPetService : Service() {
             pet3dView.destroy()
         }
         // Wajib: hapus view dari window agar tidak terjadi leak
-        floatingView?.let { windowManager.removeView(it) }
+        floatingView?.let { try { windowManager.removeView(it) } catch (e: Exception) {} }
         floatingView = null
         isRunning = false
         if (instance === this) instance = null

@@ -286,6 +286,7 @@ object YfTheme {
 class YfApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         YfTheme.install(this)
     }
 }
